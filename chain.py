@@ -71,6 +71,10 @@ class Carteira:
     def __init__(self, bits: int = 1024):
         pass
 
+    @classmethod
+    def new_init(cls, bits: int = 1024):
+        pass
+
     @property
     def endereco(self) -> bytes:
         pass
