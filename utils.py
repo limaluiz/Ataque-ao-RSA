@@ -1,1 +1,2 @@
-def sha256(dados: bytes) -> bytes
+def sha256(dados: bytes) -> bytes:
+    pass
