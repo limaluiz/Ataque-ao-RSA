@@ -1,4 +1,12 @@
-from .transition import Tx      # uso como pacote: blockchain.state
+"""
+O Estado representa um conjunto de transações, ele armazena duas informações:
+    - saldos: valor que cada transação deseja movimentar;
+    - contadores: quantas transações cada usuário já realizou.
+
+Para cada transação, o método aplicar realiza uma validação de formatado e assinatura, e só após isso, a transação é aplicada. 
+"""
+
+from .transition import Tx
 import rsa
 import utils
 
@@ -15,7 +23,9 @@ class Estado:
         return self._contadores.get(endereco, 0)
 
     def aplicar(self, tx: Tx, esquema: rsa.Esquema) -> None:
-
+        """
+        Aplica a transação tx, mediante validação
+        """
         if not tx.validar_formato():
             raise ValueError("Formato da transação invalido")
 
@@ -35,6 +45,9 @@ class Estado:
         self._contadores[sender_address] = self.contador(sender_address) + 1
 
     def aplicar_coinbase(self, para: bytes, valor: int) -> None:
+        """
+        Constrói novas moedas para o minerador
+        """
         if not isinstance(para, bytes) or len(para) != utils.STAND_LENGTH:
             raise ValueError("Endereco de recompensa invalido")
 

@@ -1,3 +1,23 @@
+"""
+A estrutura do block armazena um lote de transações e um cabeçalho.
+Todas as transações são representadas por um único hash calculado através de uma arvore de merkle.
+
+A cabeçalho armazena informações como:
+    - indice: local na cadeia
+    - prev: referencia ao block anterior
+    - alvo: limite da prova de trabalho
+    - nonce: número variado até o hash ficar abaixo do alvo
+    - recompensa_para,recompensa_valor: quem recebe a recompensa do bloco e quanto
+
+*Prova de trabalho*: dado uma função de hash e um alvo, a prova de trabalho verifica a condição
+
+    hash(header || nonce) < alvo
+
+A partir dessa condição, a cadeia determina se um bloco é valido ou não.
+
+*Método minerar*: responsável por buscar um nonce que satisfaça a prova de trabalho.
+"""
+
 from .transition import Tx
 import time
 import utils

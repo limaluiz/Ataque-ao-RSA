@@ -1,3 +1,17 @@
+"""
+A classe blockchain representa o nó da rede completa. 
+Ela guarda:
+    - a lista de blocos
+    - o alvo
+    - o meenpool (transações pendentes),
+    - estado atual
+    - o esquema
+
+*Método minerar*: a ação principal do blockchain. Essa função 
+    - Aplica todas as transações ao meenpool mediante as verificações e a cópia do estado.
+    - Após isso, constrói um bloco com o cabeçalho correspondente, calcula a prova de trabalho (Block.minerar())
+    - Por fim, acrescenta o bloco, adota um novo estado e redefine o meenpool.
+"""
 import time
 import rsa
 import utils
