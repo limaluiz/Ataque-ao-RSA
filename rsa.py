@@ -175,9 +175,9 @@ def sign_raw(x: int, chave: Chave) -> int:
     return pow(x % chave.n, chave.d, chave.n)
 
 
-def verify(msg: bytes, s: int, n: int, e: int, modo: str = 'fdh') -> bool:
+def verify(msg: bytes, s: int, n: int, e: int, modo: str = 'fdh') -> bool: # Verifica se o processo funcionou corretamente, se a assinatura é válida
     '''
-    Verifica se sᵉ ≡ H(msg) (mod n).
+    Verifica se sᵉ ≡ H(msg) (mod n). 
     '''
     if n <= 0 or e <= 0:
         return False

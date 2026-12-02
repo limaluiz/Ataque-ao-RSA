@@ -124,7 +124,7 @@ def ordem(a: int, n: int) -> int:  # ordem de a em (Z/nZ)* — experimento 1
     if n <= 1:
         raise ValueError("modulo invalido")
 
-    a %= n
+    a %= n # Coocando a definitivamente em (Z/nZ)*
     if mdc(a, n) != 1:
         raise ValueError("a nao e invertivel modulo n")
 

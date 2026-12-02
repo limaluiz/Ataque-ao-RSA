@@ -12,9 +12,8 @@ import utils
 from chain import Blockchain, Carteira
 
 
-# ---------------------------------------------------------------------------
 # Teoria dos números
-# ---------------------------------------------------------------------------
+
 
 def teste_mdc():
     assert nt.mdc(48, 18) == 6
@@ -91,9 +90,7 @@ def teste_ordem_unidades():
         raise AssertionError("2 não é unidade módulo 8")
 
 
-# ---------------------------------------------------------------------------
-# RSA
-# ---------------------------------------------------------------------------
+# RSA testes de integração
 
 def teste_rsa_basico():
     chave = rsa.keygen(128)
@@ -175,9 +172,8 @@ def teste_ataque_cego():
         assert esquema.verificar(msg, s, chave.n, chave.e)
 
 
-# ---------------------------------------------------------------------------
 # Utilitários e blockchain
-# ---------------------------------------------------------------------------
+
 
 def teste_utils():
     n, e = 3233, 17
@@ -233,7 +229,8 @@ def teste_cenario_ataque():
     assert valor_fdh == 0
 
 
-# ---------------------------------------------------------------------------
+
+
 
 def main():
     testes = [
