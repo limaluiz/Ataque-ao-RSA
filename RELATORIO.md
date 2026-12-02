@@ -1,700 +1,625 @@
-# Relatório de Verificação Formal
-
-## Teorema Chinês dos Restos em Lean 4
-
----
+# Blockchain com assinaturas RSA: implementação, fundamentação teórica e ataque
 
 ## Resumo
 
-Este relatório descreve a verificação formal, em Lean 4 com a biblioteca
-Mathlib, do **Teorema Chinês dos Restos (TCR)**. O trabalho faz parte de um
-projeto maior que estuda assinaturas RSA, uma blockchain didática e o ataque de
-cegamento contra RSA *textbook*. Dentro desse projeto, a verificação formal foi
-delimitada a um único objetivo: provar, de modo verificável por máquina, o
-resultado matemático que fundamenta a recombinação modular usada em aplicações
-como a assinatura RSA via TCR.
+Este relatório descreve o desenvolvimento de uma blockchain didática, escrita em
+Python, cujas transações são autorizadas por assinaturas RSA. O ponto de partida
+é uma implementação funcional; a partir dela, o texto reconstrói a teoria que
+sustenta cada mecanismo empregado — aritmética modular, geração de chaves,
+correção do RSA, assinaturas digitais, funções de hash, Teorema Chinês dos Restos,
+árvores de Merkle e prova de trabalho — e, em seguida, ataca a própria
+implementação.
 
-A formalização cobre:
+O ataque central é o de cegamento contra RSA *textbook*. Quando o signatário
+aceita assinar inteiros arbitrários, a propriedade multiplicativa do RSA permite
+que um atacante obtenha uma assinatura válida sem conhecer a chave privada.
+Também é simulado o ataque de Bellcore, que explora uma falha em um dos ramos da
+assinatura calculada via Teorema Chinês dos Restos. Os resultados mostram que o
+ataque de cegamento forja uma transação válida no modo *textbook* e deixa de
+funcionar quando o serviço restringe o domínio de assinatura ao hash de mensagens
+submetidas. A avaliação é empírica, apoiada em 15 testes automatizados e em uma
+demonstração numérica.
 
-1. a existência de solução para duas congruências com módulos coprimos, em
-   `ℕ`;
-2. a unicidade dessa solução módulo o produto dos módulos, em `ℕ`;
-3. as versões correspondentes para resíduos inteiros arbitrários, em `ℤ`;
-4. a forma algébrica do TCR como isomorfismo de anéis
-   `ZMod (m * n) ≃+* ZMod m × ZMod n`;
-5. um critério de igualdade por componentes em `ZMod (m * n)`.
-
-A prova não contém `sorry`, `admit` nem declaração local de `axiom`. A saída de
-`#print axioms` mostra apenas os axiomas padrão do Lean/Mathlib: `propext`,
-`Classical.choice` e `Quot.sound`. O relatório apresenta os enunciados, as
-provas matemáticas, a leitura do código Lean, os comandos de compilação e as
-limitações do trabalho.
-
-**Palavras-chave:** Teorema Chinês dos Restos; verificação formal; Lean 4;
-Mathlib; congruências; isomorfismo de anéis.
+**Palavras-chave:** blockchain; RSA; assinaturas digitais; ataque de cegamento;
+Teorema Chinês dos Restos; segurança aplicada.
 
 ---
 
 ## 1. Introdução
 
-### 1.1 Contexto do projeto
+Blockchains são estruturas de dados mantidas por vários participantes e usadas
+para registrar operações de forma verificável. Em geral, a integridade da
+cadeia é protegida por funções de hash e por um mecanismo de consenso, enquanto a
+autorização das operações é feita por assinaturas digitais. Neste projeto, o
+esquema de assinatura escolhido foi o RSA, por ser simples de implementar e por
+permitir discutir, em um único ambiente, tópicos centrais de teoria dos números e
+de criptografia aplicada.
 
-O repositório em que este trabalho se insere implementa, em Python, uma
-blockchain didática que usa assinaturas RSA para autorizar transações. O código
-inclui ainda um estudo do ataque de cegamento contra RSA *textbook* e uma
-comparação entre dois modos de hash, `livro` e `fdh`.
+O objetivo do trabalho não foi construir uma blockchain pronta para produção, mas
+montar um modelo completo o suficiente para que a teoria pudesse ser discutida a
+partir do código. A implementação cobre geração de chaves, assinatura e
+verificação, transações, blocos, mineração, validação da cadeia e um cenário de
+ataque fim a fim. A partir desse material, o relatório procura responder a três
+perguntas:
 
-O Teorema Chinês dos Restos aparece em dois pontos desse projeto:
+1. quais resultados matemáticos tornam a implementação possível;
+2. como esses resultados aparecem no código;
+3. em que condições a implementação pode ser atacada.
 
-- `numbertheory.crt` resolve sistemas de congruências com módulos dois a dois
-  coprimos, combinando as congruências duas a duas;
-- `rsa.sign_crt` usa a forma de dois módulos, com os primos `p` e `q`, para
-  calcular uma assinatura RSA por recombinação modular.
+O escopo é deliberadamente didático. Não há rede ponto a ponto, consenso entre
+nós, persistência em disco, ajuste de dificuldade nem proteção contra canais
+laterais. Essas ausências são discutidas como limitações, e não como falhas
+acidentais do modelo.
 
-A correção matemática dessas rotinas depende do TCR. Por isso, o TCR foi
-escolhido como o objeto da verificação formal.
-
-### 1.2 Delimitação do escopo
-
-Este trabalho verifica formalmente **apenas o TCR**. Não fazem parte do escopo:
-
-- a correção do RSA;
-- a implementação Python;
-- a blockchain;
-- o ataque de cegamento;
-- protocolos de assinatura;
-- extração de código Lean para Python.
-
-A correspondência entre a prova formal e o código Python é conceitual. O código
-Python é validado por testes empíricos, não por prova formal. Afirmar que o
-Python foi “formalmente verificado” seria incorreto.
-
-### 1.3 Objetivos
-
-Os objetivos específicos são:
-
-1. enunciar o TCR nas formas em `ℕ`, em `ℤ` e em `ZMod`;
-2. formalizar a existência e a unicidade da solução;
-3. formalizar o isomorfismo de anéis associado ao TCR;
-4. verificar que a prova compila sem `sorry` e sem axiomas artificiais;
-5. documentar a prova de modo reproduzível e academicamente legível.
-
-### 1.4 Organização do relatório
-
-A Seção 2 apresenta a fundamentação matemática. A Seção 3 descreve o ambiente
-Lean e a metodologia. A Seção 4 analisa cada declaração formalizada. A Seção 5
-registra os comandos e os resultados da verificação. A Seção 6 relaciona a
-formalização ao restante do projeto. A Seção 7 discute limitações e ameaças à
-validade. A Seção 8 conclui, e a Seção 9 lista as referências.
+O restante do texto está organizado da seguinte forma. A Seção 2 apresenta a
+fundamentação teórica. A Seção 3 descreve a implementação. A Seção 4 explica a
+metodologia de avaliação. A Seção 5 apresenta os ataques. A Seção 6 discute os
+resultados e as limitações, e a Seção 7 conclui.
 
 ---
 
-## 2. Fundamentação matemática
+## 2. Fundamentação teórica
 
-### 2.1 Congruências
+### 2.1 Congruências e o Teorema Chinês dos Restos
 
-Para `a, b, n : ℕ`, escreve-se
-
-```text
-a ≡ b [MOD n]
-```
-
-quando `n ∣ a - b`, com a convenção usual para a subtração truncada em `ℕ`.
-Equivalentemente, `a % n = b % n`.
-
-Em `ℤ`, a notação correspondente é
+Para inteiros `a`, `b` e um módulo positivo `n`, escreve-se
 
 ```text
-a ≡ b [ZMOD n].
+a ≡ b (mod n)
 ```
 
-As propriedades usadas na prova são:
+quando `n` divide `a - b`. A relação é de equivalência e é compatível com soma e
+produto, o que permite manipular congruências quase como igualdades.
 
-- a congruência é uma relação de equivalência;
-- é compatível com soma e produto;
-- se `d ∣ n` e `a ≡ b [MOD n]`, então `a ≡ b [MOD d]`;
-- com módulos coprimos, duas congruências equivalem a uma única congruência
-  módulo o produto.
-
-### 2.2 Enunciado do Teorema Chinês dos Restos
-
-**Teorema (TCR, duas congruências).** Sejam `m` e `n` inteiros positivos
-coprimos. Para quaisquer resíduos `a` e `b`, existe `x` tal que
+O Teorema Chinês dos Restos (TCR) afirma que, se `m` e `n` são coprimos, então o
+sistema
 
 ```text
 x ≡ a (mod m)
-x ≡ b (mod n).
+x ≡ b (mod n)
 ```
 
-Além disso, se `x` e `y` são duas soluções do mesmo sistema, então
+tem solução, e duas soluções quaisquer são congruentes módulo `m · n`. A
+existência segue da identidade de Bézout: como `mdc(m, n) = 1`, existem inteiros
+`u` e `v` tais que `u · m + v · n = 1`. A partir dela constroem-se os
+idempotentes `e₁ = v · n` e `e₂ = u · m`, que valem `1` em um módulo e `0` no
+outro; a solução é `x = a · e₁ + b · e₂`. A unicidade segue de que `m` e `n`
+dividem `x - y` e, sendo coprimos, `m · n` também divide.
+
+No projeto, o TCR aparece em dois pontos. A função `numbertheory.crt` resolve
+sistemas com uma lista de módulos dois a dois coprimos, combinando as
+congruências sucessivamente. A função `rsa.sign_crt` usa o caso de dois módulos,
+com os primos `p` e `q`, para calcular assinaturas de forma mais eficiente.
+
+Um exemplo pequeno: para `x ≡ 2 (mod 5)` e `x ≡ 3 (mod 7)`, a solução é
+`x = 17`, única módulo `35`. A implementação retorna exatamente esse
+representante canônico.
+
+### 2.2 RSA: geração de chaves e correção
+
+O RSA parte de dois primos distintos `p` e `q`, define `n = p · q` e
+`φ(n) = (p - 1)(q - 1)`. Escolhe-se um expoente público `e` coprimo com `φ(n)` e
+calcula-se o expoente privado `d` como o inverso de `e` módulo `φ(n)`, de modo
+que
 
 ```text
-x ≡ y (mod m · n).
+e · d ≡ 1 (mod φ(n)).
 ```
 
-Em palavras: **o sistema tem solução, e a solução é única módulo o produto dos
-módulos**.
+A chave pública é o par `(n, e)`; a chave privada é `d`, acompanhada de `p` e
+`q` quando se deseja usar o TCR.
 
-### 2.3 Prova de existência
+A correção da descriptografia, `(mᵉ)ᵈ ≡ m (mod n)`, é imediata quando
+`mdc(m, n) = 1`, pois o Teorema de Euler garante que
+`m^φ(n) ≡ 1 (mod n)`. O caso em que `m` não é coprimo com `n` também é válido,
+mas exige o TCR: se `m ≡ 0 (mod p)`, então ambos os lados são `0` módulo `p`;
+caso contrário, aplica-se o Pequeno Teorema de Fermat módulo `p`. O mesmo
+argumento vale módulo `q`, e a igualdade segue módulo `n = p · q`. Esse detalhe
+importa porque, em uma implementação real, a mensagem pode ser múltipla de `p`
+ou de `q`.
 
-Como `gcd(m, n) = 1`, a identidade de Bézout fornece inteiros `u` e `v` tais que
+O exemplo clássico usado na demonstração é `p = 61`, `q = 53`, `n = 3233`,
+`φ(n) = 3120`, `e = 17` e `d = 2753`. A demonstração inclui o caso `m = 61`, que
+não é coprimo com `n`, justamente para evidenciar a necessidade do argumento via
+TCR.
+
+### 2.3 Assinaturas digitais com RSA
+
+Uma assinatura RSA aplica a chave privada a um representante da mensagem. Com
+hash, o procedimento é
 
 ```text
-u · m + v · n = 1.
+s = H(m)ᵈ mod n,
 ```
 
-Definem-se
+e a verificação consiste em checar
 
 ```text
-e₁ = v · n,        e₂ = u · m.
+sᵉ ≡ H(m) (mod n).
 ```
 
-Então:
+A assinatura só é válida se o verificador obtiver o mesmo representante que o
+signatário usou. A segurança do esquema depende da dificuldade de extrair raízes
+`e`-ésimas módulo `n` sem conhecer a fatoração de `n`, além das propriedades da
+função de hash.
 
-- `e₁ ≡ 1 (mod m)` e `e₁ ≡ 0 (mod n)`;
-- `e₂ ≡ 0 (mod m)` e `e₂ ≡ 1 (mod n)`.
+Na implementação, a chave privada é representada pelo campo `d`, e `p` e `q` são
+mantidos opcionalmente para a assinatura via TCR. A verificação rejeita
+assinaturas fora do intervalo `[0, n)` e compara `sᵉ mod n` com o hash da
+mensagem.
 
-Logo
+### 2.4 RSA *textbook* e *full-domain hash*
+
+A implementação oferece dois modos de mapeamento da mensagem para um inteiro
+módulo `n`:
+
+- **`livro`**: o próprio inteiro da mensagem é reduzido módulo `n`. É o RSA
+  *textbook*, sem padding. Todo inteiro em `[0, n)` é um representante válido.
+- **`fdh`**: um *full-domain hash* determinístico, que expande SHA-256 com um
+  contador até cobrir o tamanho de `n` e reduz o resultado módulo `n`.
+
+A diferença é conceitual e prática. No modo `livro`, a função de assinatura é
+multiplicativa:
 
 ```text
-x = a · e₁ + b · e₂
+S(x · y) = S(x) · S(y) (mod n).
 ```
 
-satisfaz
+Essa propriedade é conveniente para a teoria, mas perigosa quando o signatário
+expõe uma interface que assina inteiros arbitrários. O modo `fdh` procura
+destruir a estrutura algébrica da mensagem, aproximando o hash de uma função
+aleatória. Ainda assim, como será discutido, o hash sozinho não impede o ataque
+se o oráculo continuar assinando inteiros arbitrários: a proteção efetiva está
+em restringir o domínio do que é assinado.
+
+### 2.5 Assinatura via Teorema Chinês dos Restos
+
+Calcular `H(m)ᵈ mod n` diretamente usa um expoente do tamanho de `n`. Como o
+signatário conhece `p` e `q`, pode calcular a assinatura separadamente em cada
+primo:
 
 ```text
-x ≡ a (mod m),        x ≡ b (mod n).
+dₚ = d mod (p - 1),     sₚ = H(m)^dₚ mod p,
+d_q = d mod (q - 1),    s_q = H(m)^d_q mod q.
 ```
 
-Essa é a construção clássica dos idempotentes ortogonais associados aos módulos.
-Na Mathlib, `Nat.chineseRemainder` realiza uma construção equivalente usando o
-algoritmo de Euclides estendido (`xgcd`).
-
-### 2.4 Prova de unicidade
-
-Se `x` e `y` são soluções, então
+Em seguida, recombina-se o par via TCR:
 
 ```text
-m ∣ x - y        e        n ∣ x - y.
+k = q⁻¹ · (sₚ - s_q) mod p,
+s = s_q + k · q mod n.
 ```
 
-Como `m` e `n` são coprimos, segue que
+O resultado é idêntico ao da exponenciação direta, mas com expoentes e módulos
+menores. A implementação usa essa forma em `rsa.sign_crt`, o que também permite
+simular uma falha em apenas um dos ramos.
+
+### 2.6 Ataque de cegamento
+
+O ataque de cegamento explora a multiplicatividade do RSA *textbook*. Suponha que
+um serviço assine qualquer inteiro `x` submetido, devolvendo `xᵈ mod n`, e que o
+atacante queira a assinatura de uma mensagem `m` sem conhecer `d`.
+
+O atacante escolhe um inteiro `r` coprimo com `n`, calcula
 
 ```text
-m · n ∣ x - y,
+c = H(m) · rᵉ mod n
 ```
 
-isto é,
+e pede ao serviço a assinatura de `c`. O serviço devolve
 
 ```text
-x ≡ y (mod m · n).
+s' = cᵈ = H(m)ᵈ · r (mod n).
 ```
 
-### 2.5 Forma algébrica
-
-A forma algébrica do TCR identifica o anel `ZMod (m * n)` com o produto de
-anéis `ZMod m × ZMod n` quando `m` e `n` são coprimos:
-
-```lean
-ZMod (m * n) ≃+* ZMod m × ZMod n.
-```
-
-O mapa é a redução
+Multiplicando por `r⁻¹` módulo `n`, obtém-se
 
 ```text
-x ↦ (x mod m, x mod n).
+s = s' · r⁻¹ = H(m)ᵈ (mod n),
 ```
 
-Nessa correspondência:
+que é uma assinatura válida de `m`. O signatário não precisa saber qual mensagem
+assinou; por isso o nome “cegamento”. Em um sistema de assinaturas cegas, esse
+comportamento é uma funcionalidade. Em uma blockchain que usa RSA *textbook* como
+autorização de transações, ele se torna uma vulnerabilidade.
 
-- a **sobrejetividade** corresponde à existência: todo par de resíduos tem
-  pré-imagem;
-- a **injetividade** corresponde à unicidade: há uma única classe módulo
-  `m * n` para cada par.
+### 2.7 Ataque de Bellcore
 
-Essa é a formulação mais adequada para aplicações algébricas, pois permite
-provar uma igualdade em `ZMod (m * n)` provando as duas igualdades componentes,
-em `ZMod m` e em `ZMod n`.
-
-### 2.6 Exemplo numérico
-
-Considere
+O ataque de Bellcore explora erros de hardware durante a assinatura via TCR. Se
+o dispositivo calcula `sₚ` e `s_q` corretamente, mas uma falha corrompe apenas um
+dos ramos, a assinatura resultante `s` satisfaz a congruência em um primo e falha
+no outro. Assim,
 
 ```text
-m = 5,   n = 7,   a = 2,   b = 3.
+sᵉ - H(m) ≡ 0 (mod q)    mas    sᵉ - H(m) ≢ 0 (mod p).
 ```
 
-Como `gcd(5, 7) = 1`, o TCR se aplica.
+Portanto `mdc(sᵉ - H(m), n)` revela `q` (ou `p`), e a fatoração de `n` expõe a
+chave privada. A implementação simula a falha somando `1` ao ramo `sₚ`; o
+objetivo didático é observar que a assinatura deixa de verificar. A etapa de
+fatoração propriamente dita não é executada, mas o argumento teórico é
+apresentado porque explica por que um único erro pode destruir a chave.
 
-- `7⁻¹ mod 5 = 3`, pois `7 · 3 = 21 ≡ 1 (mod 5)`; logo `e₁ = 21`.
-- `5⁻¹ mod 7 = 3`, pois `5 · 3 = 15 ≡ 1 (mod 7)`; logo `e₂ = 15`.
+### 2.8 Blockchain: blocos, Merkle e prova de trabalho
 
-Assim,
+A blockchain implementada segue o modelo de blocos encadeados por hash. Cada
+bloco contém um índice, o hash do bloco anterior, um timestamp, um alvo de
+mineração, a raiz de Merkle das transações, um nonce e os dados da recompensa. O
+hash do bloco é calculado sobre uma serialização determinística desses campos.
 
-```text
-x = 2 · 21 + 3 · 15 = 42 + 45 = 87 ≡ 17 (mod 35).
-```
+A raiz de Merkle resume a lista de transações. As folhas são hasheadas com um
+prefixo `0x00` e os nós internos com um prefixo `0x01`, o que evita ambiguidade
+entre folhas e nós. Quando a quantidade de nós em um nível é ímpar, o último é
+duplicado. A raiz permite detectar qualquer alteração em uma transação sem
+recalcular todos os hashes individualmente.
 
-Conferindo:
+A prova de trabalho consiste em encontrar um nonce tal que o hash do bloco, visto
+como inteiro, seja menor que o alvo. Com dificuldade `d`, o alvo é `2^(256-d)`,
+de modo que cada tentativa tem probabilidade `2^-d` de sucesso. A mineração é,
+portanto, um processo de tentativa e erro; a validação, por outro lado, é barata:
+basta recalcular um hash e compará-lo ao alvo.
 
-```text
-17 mod 5 = 2,        17 mod 7 = 3.
-```
-
-As soluções são
-
-```text
-…, -18, 17, 52, 87, …
-```
-
-e todas são congruentes módulo `35 = 5 · 7`.
-
-Um segundo exemplo, com três módulos coprimos:
-
-```text
-x ≡ 1 (mod 2),   x ≡ 2 (mod 3),   x ≡ 3 (mod 5).
-```
-
-A solução é `x ≡ 23 (mod 30)`. Esse exemplo é resolvido pela rotina Python
-`numbertheory.crt`, embora a formalização Lean deste trabalho trate do caso de
-dois módulos. A generalização para uma família finita pode ser obtida por
-indução ou por composição sucessiva do caso binário.
+O estado da cadeia é mantido no modelo de contas: cada endereço tem saldo e
+contador. O contador impede a reutilização de uma assinatura (replay), pois cada
+transação de um mesmo remetente deve usar o próximo valor da sequência. A
+recompensa de bloco é uma operação de coinbase que credita um valor fixo ao
+endereço indicado pelo minerador.
 
 ---
 
-## 3. Ambiente de verificação e metodologia
+## 3. Implementação
 
-### 3.1 Lean 4 e Mathlib
+### 3.1 Organização do código
 
-A formalização usa:
-
-- **Lean 4**, versão fixada em `leanprover/lean4:v4.36.0`;
-- **Mathlib**, versão `v4.36.0`;
-- o gerenciador de pacotes Lake, configurado em `lakefile.toml`;
-- o arquivo `lean-toolchain`, que fixa a versão do compilador.
-
-O Lean é um assistente de provas baseado no cálculo de construções indutivas.
-Uma prova aceita pelo Lean é checada pelo seu núcleo (kernel), que é pequeno e
-independente das táticas usadas pelo usuário. As táticas apenas constroem o
-termo de prova; o núcleo verifica se esse termo tem o tipo declarado.
-
-### 3.2 Estrutura da pasta de verificação
+O projeto está dividido em cinco partes principais:
 
 ```text
-formal_verification/
-├── FormalVerification.lean
-├── FormalVerification/
-│   └── ChineseRemainder.lean
-├── CheckAxioms.lean
-├── build.sh
-├── lakefile.toml
-├── lean-toolchain
-└── README.md
+.
+├── numbertheory.py    ← aritmética modular, primos e TCR
+├── rsa.py             ← chaves, hash, assinatura e verificação
+├── utils.py           ← hash, endereços e árvore de Merkle
+├── atack.py           ← oráculo de assinatura e ataques
+├── blockchain/
+│   ├── transition.py  ← transações
+│   ├── state.py       ← saldos e contadores
+│   ├── block.py       ← bloco e mineração
+│   └── chain.py       ← cadeia, carteira e validação
+├── tests.py           ← 15 testes de unidade e integração
+└── demo.py            ← demonstração numérica comentada
 ```
 
-O arquivo `ChineseRemainder.lean` contém toda a formalização do TCR. O módulo
-raiz `FormalVerification.lean` importa esse arquivo. `CheckAxioms.lean` imprime
-os axiomas usados por cada declaração. `build.sh` compila os arquivos sem
-depender do Lake, usando o Mathlib já presente em `.lake/`.
+A separação não é apenas estética. `numbertheory.py` concentra as rotinas
+matemáticas; `rsa.py` usa essas rotinas para construir o esquema de assinatura;
+`blockchain/` usa o esquema sem conhecer detalhes de sua implementação interna.
+Essa divisão facilita testar cada camada e substituir o esquema criptográfico
+sem reescrever a cadeia.
 
-### 3.3 Escolhas de formalização
+### 3.2 Aritmética modular e geração de primos
 
-- **`theorem`** é usado para proposições, isto é, declarações cujo tipo está em
-  `Prop`.
-- **`def`** é usado para dados. O isomorfismo `crt_zmod_equiv` é um dado (um
-  isomorfismo de anéis), não uma proposição; por isso é declarado com `def`.
-- **`lemma`** é usado para resultados auxiliares, embora em Lean `lemma` e
-  `theorem` sejam sinônimos.
-- A prova usa táticas como `refine`, `obtain`, `rw`, `simpa`, `exact`, `trans`
-  e `symm`. Essas táticas não acrescentam confiança: apenas facilitam a
-  construção do termo de prova que o kernel verifica.
+`numbertheory.py` implementa:
 
-### 3.4 Critérios de confiabilidade
+- `mdc`, pelo algoritmo de Euclides;
+- `euclides_estendido`, que devolve `(g, x, y)` com `a·x + b·y = g`;
+- `inverso_mod`, que usa o Euclides estendido e normaliza o resultado para
+  `[0, n)`;
+- `crt`, que combina congruências iterativamente;
+- `miller_rabin`, com 40 rodadas e bases aleatórias;
+- `gerar_primo`, que força o bit mais alto e o bit menos significativo, garante
+  tamanho exato e testa primalidade;
+- `ordem` e `unidades`, usadas em experimentos com o grupo multiplicativo.
 
-A verificação é considerada bem-sucedida quando:
-
-1. todos os arquivos compilam sem erros;
-2. não há `sorry`, `admit` nem `axiom` local;
-3. `#print axioms` mostra somente os axiomas padrão do Lean/Mathlib;
-4. os enunciados correspondem ao TCR clássico.
-
-Esses critérios são checados na Seção 5.
-
----
-
-## 4. Formalização em Lean
-
-Esta seção apresenta cada declaração, seu enunciado em Lean e uma leitura
-comentada da prova.
-
-### 4.1 `crt_exists` — existência em `ℕ`
-
-```lean
-theorem crt_exists (m n a b : ℕ) (h : m.Coprime n) :
-    ∃ x : ℕ, x ≡ a [MOD m] ∧ x ≡ b [MOD n] := by
-  refine ⟨(Nat.chineseRemainder h a b : ℕ), ?_, ?_⟩
-  · exact (Nat.chineseRemainder h a b).2.1
-  · exact (Nat.chineseRemainder h a b).2.2
-```
-
-| Linha | O que faz |
-|---|---|
-| `theorem crt_exists …` | Declara o TCR na forma de existência para `m n a b : ℕ`, sob a hipótese `h : m.Coprime n`. |
-| `refine ⟨…, ?_, ?_⟩` | Fornece a testemunha `x` e deixa duas metas: `x ≡ a [MOD m]` e `x ≡ b [MOD n]`. |
-| `(Nat.chineseRemainder h a b : ℕ)` | `Nat.chineseRemainder` devolve um subtipo `{k // k ≡ a [MOD m] ∧ k ≡ b [MOD n]}`. A coerção para `ℕ` extrai o valor `k`. |
-| `.2.1` | O campo `.2` é a conjunção das duas provas; `.2.1` é a primeira congruência. |
-| `.2.2` | A segunda congruência. |
-
-O ponto importante é que a existência não é postulada: ela é construída a partir
-de `Nat.chineseRemainder`, cuja implementação na Mathlib usa o algoritmo de
-Euclides estendido. A formalização confia nessa construção da biblioteca, mas o
-resultado final é checado pelo kernel do Lean.
-
-### 4.2 `crt_unique` — unicidade em `ℕ`
-
-```lean
-theorem crt_unique (m n a b x y : ℕ) (h : m.Coprime n)
-    (hx : x ≡ a [MOD m] ∧ x ≡ b [MOD n])
-    (hy : y ≡ a [MOD m] ∧ y ≡ b [MOD n]) :
-    x ≡ y [MOD m * n] := by
-  exact (Nat.chineseRemainder_modEq_unique h hx.1 hx.2).trans
-    (Nat.chineseRemainder_modEq_unique h hy.1 hy.2).symm
-```
-
-| Linha | O que faz |
-|---|---|
-| `hx`, `hy` | Dizem que `x` e `y` satisfazem o mesmo sistema. |
-| `Nat.chineseRemainder_modEq_unique h hx.1 hx.2` | Toda solução é congruente à solução canônica `c` módulo `m * n`; aplicado a `x`, dá `x ≡ c`. |
-| `… hy.1 hy.2` | Idem para `y`: `y ≡ c`. |
-| `.symm` | Inverte a segunda congruência: `c ≡ y`. |
-| `.trans` | Transitividade: `x ≡ c` e `c ≡ y` implicam `x ≡ y`. |
-
-A unicidade é, portanto, reduzida à unicidade da solução canônica fornecida pela
-Mathlib. O lema `Nat.chineseRemainder_modEq_unique` usa internamente que
-`lcm m n = m * n` quando `m` e `n` são coprimos.
-
-### 4.3 `crt_int` — existência em `ℤ`
-
-```lean
-theorem crt_int (m n : ℕ) (hm : 0 < m) (hn : 0 < n) (h : m.Coprime n)
-    (a b : ℤ) :
-    ∃ x : ℤ, x ≡ a [ZMOD m] ∧ x ≡ b [ZMOD n] := by
-  obtain ⟨ra, -, hra⟩ :=
-    Int.existsUnique_equiv_nat a (b := (m : ℤ)) (by exact_mod_cast hm)
-  obtain ⟨rb, -, hrb⟩ :=
-    Int.existsUnique_equiv_nat b (b := (n : ℤ)) (by exact_mod_cast hn)
-  obtain ⟨x, hx1, hx2⟩ := crt_exists m n ra rb h
-  refine ⟨(x : ℤ), ?_, ?_⟩
-  · have hx1' : (x : ℤ) ≡ (ra : ℤ) [ZMOD m] := by
-      rw [Int.natCast_modEq_iff]
-      exact hx1
-    exact hx1'.trans hra
-  · have hx2' : (x : ℤ) ≡ (rb : ℤ) [ZMOD n] := by
-      rw [Int.natCast_modEq_iff]
-      exact hx2
-    exact hx2'.trans hrb
-```
-
-| Linha | O que faz |
-|---|---|
-| `hm`, `hn` | Garantem que os módulos são positivos, condição necessária para representantes canônicos em `ℤ`. |
-| `Int.existsUnique_equiv_nat a …` | Para `a : ℤ` e módulo positivo, devolve um natural `ra` com `↑ra < m` e `↑ra ≡ a [ZMOD m]`. |
-| `hra`, `hrb` | Guardam as congruências `ra ≡ a` e `rb ≡ b`. |
-| `crt_exists m n ra rb h` | Aplica a versão em `ℕ` aos representantes `ra` e `rb`. |
-| `refine ⟨(x : ℤ), ?_, ?_⟩` | Reutiliza a mesma testemunha, agora vista em `ℤ`. |
-| `rw [Int.natCast_modEq_iff]` | Converte a meta `(x : ℤ) ≡ (ra : ℤ) [ZMOD m]` na congruência de naturais `x ≡ ra [MOD m]`. |
-| `.trans hra` | `x ≡ ra` e `ra ≡ a` implicam `x ≡ a`. |
-
-A estratégia é reduzir `ℤ` a `ℕ`: cada inteiro é substituído por seu
-representante não negativo módulo o respectivo módulo, aplica-se o TCR em `ℕ` e
-transportam-se as congruências de volta para `ℤ`.
-
-### 4.4 `crt_int_unique` — unicidade em `ℤ`
-
-```lean
-theorem crt_int_unique (m n : ℕ) (h : m.Coprime n)
-    (a b x y : ℤ)
-    (hx : x ≡ a [ZMOD m] ∧ x ≡ b [ZMOD n])
-    (hy : y ≡ a [ZMOD m] ∧ y ≡ b [ZMOD n]) :
-    x ≡ y [ZMOD (m * n : ℕ)] := by
-  have hxy_m : x ≡ y [ZMOD (m : ℤ)] := hx.1.trans hy.1.symm
-  have hxy_n : x ≡ y [ZMOD (n : ℤ)] := hx.2.trans hy.2.symm
-  have hmn : ((m : ℤ).natAbs).Coprime ((n : ℤ).natAbs) := by
-    simpa using h
-  have hxy := (Int.modEq_and_modEq_iff_modEq_mul
-    (a := x) (b := y) (m := (m : ℤ)) (n := (n : ℤ)) hmn).mp ⟨hxy_m, hxy_n⟩
-  simpa using hxy
-```
-
-| Linha | O que faz |
-|---|---|
-| `hxy_m` | `x ≡ a` e `y ≡ a` dão `x ≡ y (mod m)`. |
-| `hxy_n` | Idem para `n`. |
-| `hmn` | Transporta `m.Coprime n` para os valores absolutos dos inteiros. |
-| `Int.modEq_and_modEq_iff_modEq_mul … .mp` | Com módulos coprimos, duas congruências equivalem a uma congruência módulo o produto. |
-| `simpa using hxy` | Ajusta a coerção `(m * n : ℕ)` vista em `ℤ`. |
-
-Aqui não é necessário repetir a construção da solução: a unicidade é obtida
-diretamente da equivalência entre “congruente módulo `m` e módulo `n`” e
-“congruente módulo `m * n`” quando os módulos são coprimos.
-
-### 4.5 `crt_zmod_equiv` — o isomorfismo de anéis
-
-```lean
-def crt_zmod_equiv (m n : ℕ) (h : m.Coprime n) :
-    ZMod (m * n) ≃+* ZMod m × ZMod n :=
-  ZMod.chineseRemainder h
-```
-
-Aqui se usa `def`, e não `theorem`, porque o resultado é um **dado**: um
-isomorfismo de anéis. Em Lean, `theorem` exige que o tipo da declaração esteja
-em `Prop`; declarar um isomorfismo como teorema produziria o erro “type of
-theorem … is not a proposition”.
-
-O mapa é a redução
+O TCR é implementado de forma incremental. A cada passo, mantém-se uma solução
+parcial `x` válida módulo `M`, o produto dos módulos já processados. Para o novo
+módulo `m`, procura-se `t` tal que
 
 ```text
-x ↦ (x mod m, x mod n),
+x + M·t ≡ r (mod m),
 ```
 
-e sua inversa recombina o par via TCR. Essa declaração é a tradução algébrica
-exata do enunciado de existência e unicidade:
+o que dá `t = (r - x)·M⁻¹ mod m`. A solução é atualizada para `x + M·t`, e `M`
+passa a `M·m`. Ao final, `x mod M` é o representante canônico.
 
-- sobrejetividade = existência;
-- injetividade = unicidade.
+O teste de primalidade é probabilístico. Miller-Rabin nunca aceita um composto
+com certeza absoluta, mas pode aceitar um composto com probabilidade pequena. Com
+40 rodadas, a probabilidade de erro é inferior a `4⁻⁴⁰`. Para os testes do
+projeto, isso é suficiente; para produção, recomenda-se usar bibliotecas
+auditadas e parâmetros adequados.
 
-### 4.6 `crt_iff_components` — igualdade por componentes
+### 3.3 Camada criptográfica
 
-```lean
-theorem crt_iff_components (m n : ℕ) (h : m.Coprime n)
-    (x y : ZMod (m * n)) :
-    x = y ↔
-      ZMod.chineseRemainder h x = ZMod.chineseRemainder h y :=
-  (ZMod.chineseRemainder h).injective.eq_iff.symm
-```
+`rsa.py` define a estrutura `Chave`, com `n`, `e`, `d`, `p` e `q`. A geração de
+chaves escolhe `p` e `q` com metade dos bits cada, verifica que são distintos,
+calcula `φ(n)`, exige `mdc(e, φ(n)) = 1` e obtém `d` por inverso modular.
 
-Como o mapa do TCR é injetivo, duas classes são iguais em `ZMod (m * n)` se, e
-somente se, suas imagens no produto são iguais. O lado direito é uma igualdade
-de pares; por `Prod.ext_iff`, equivale a
+O hash tem dois modos. No modo `livro`, a mensagem é interpretada como inteiro
+grande e reduzida módulo `n`. No modo `fdh`, blocos de SHA-256 são concatenados
+com um contador até atingir o tamanho do módulo, e o resultado é reduzido módulo
+`n`. O modo `fdhl` é um alias de `fdh`, mantido por compatibilidade.
+
+A assinatura direta é `pow(H(m), d, n)`. A assinatura CRT calcula `dₚ`, `d_q`,
+`sₚ` e `s_q` e recombina com o inverso de `q` módulo `p`. A opção `falha=True`
+corrompe `sₚ`, simulando o cenário de Bellcore. Há também `sign_raw`, que assina
+um inteiro sem hash; é essa função que o oráculo do ataque expõe.
+
+A verificação checa o formato da assinatura, rejeita valores fora de `[0, n)` e
+compara `sᵉ mod n` com o hash. A classe `Esquema` encapsula o modo de hash e
+oferece uma interface de alto nível para a blockchain, serializando assinaturas
+como bytes.
+
+### 3.4 Transações e estado
+
+Uma transação contém a chave pública do remetente (`de_n`, `de_e`), o endereço de
+destino, o valor, um contador e a assinatura. O payload é a serialização JSON
+determinística dos campos, com chaves ordenadas. A assinatura cobre exatamente
+esse payload; qualquer alteração em valor, destino ou contador invalida a
+assinatura.
+
+O identificador da transação é o SHA-256 do payload junto com a assinatura. Esse
+identificador é usado para impedir duplicatas na mempool. O estado mantém saldos
+e contadores por endereço. Ao aplicar uma transação, o estado verifica formato,
+assinatura, contador esperado e saldo suficiente; em seguida, debita o remetente,
+credita o destinatário e incrementa o contador. A coinbase apenas credita a
+recompensa, sem consumir contador.
+
+O endereço é derivado da chave pública: calcula-se o SHA-256 de uma serialização
+com prefixos de tamanho para `n` e `e` e tomam-se os primeiros 20 bytes. Assim, o
+endereço é estável e verificável, mas não revela diretamente a chave privada.
+
+### 3.5 Blocos e mineração
+
+O bloco é montado com o índice seguinte, o hash do bloco anterior, o alvo, a
+lista de transações válidas e os dados da recompensa. O timestamp é preenchido no
+momento da criação. A mineração incrementa o nonce até que o hash do cabeçalho
+seja menor que o alvo.
+
+O hash do bloco inclui a raiz de Merkle das transações, mas não as transações
+individualmente. Isso é suficiente para comprometer o conjunto: alterar uma
+transação muda sua folha, muda a raiz e, portanto, muda o hash do bloco. O hash
+também inclui o endereço e o valor da recompensa, o que impede que um minerador
+altere a recompensa sem refazer a prova de trabalho.
+
+A mempool é uma lista de transações pendentes. Ao receber uma transação, a cadeia
+verifica formato e assinatura, rejeita duplicatas e aplica a transação sobre uma
+cópia do estado, junto com as pendentes anteriores. Se qualquer etapa falhar, a
+transação não entra na mempool. Na mineração, as transações são reaplicadas em
+ordem; as inválidas são descartadas e as válidas entram no bloco.
+
+### 3.6 Validação da cadeia
+
+`validar_cadeia` reconstrói o estado desde o bloco gênese. Para cada bloco, ela
+verifica:
+
+1. índice correto e encadeamento pelo hash do anterior;
+2. alvo válido e igual ao alvo esperado;
+3. timestamp e nonce como inteiros não negativos;
+
+4. prova de trabalho, recalculando o hash;
+5. validade de cada transação, na ordem;
+6. valor exato da recompensa;
+7. coinbase aplicável ao endereço indicado.
+
+O gênese tem regras próprias: índice zero, hash anterior nulo, sem transações,
+sem recompensa e com prova de trabalho válida. A validação é determinística e
+pode ser repetida por qualquer participante que tenha a cadeia.
+
+---
+
+## 4. Metodologia de avaliação
+
+A avaliação foi empírica. O projeto não usa uma rede real nem dados de produção;
+os experimentos rodam localmente, com chaves pequenas e dificuldade baixa, para
+que os resultados sejam reproduzíveis em tempo aceitável.
+
+Os testes usam chaves de 128 a 256 bits e dificuldade de mineração entre 3 e 4
+bits. Em produção, a carteira usa 2048 bits e a blockchain usa 16 bits de
+dificuldade. A diferença é intencional: chaves pequenas tornam a execução rápida,
+mas não oferecem segurança real.
+
+`tests.py` reúne 15 testes de unidade e integração. Eles cobrem mdc, Euclides
+estendido, inverso modular, TCR, Miller-Rabin, geração de primos, ordem e
+unidades, RSA básico, FDH, RSA *textbook*, exemplo numérico do RSA, assinatura
+CRT, ataque de cegamento, utilitários, blockchain e o cenário de ataque fim a
+fim. `demo.py` complementa os testes com uma execução comentada, exibindo os
+valores intermediários dos exemplos.
+
+Essa abordagem mostra que o código executa e que os cenários esperados ocorrem,
+mas não demonstra segurança. Ela também não substitui uma análise de segurança
+mais ampla; o que se pode afirmar é que a implementação se comporta como descrito
+nos casos testados.
+
+---
+
+## 5. Ataque à implementação
+
+### 5.1 Modelo de ameaça
+
+O atacante conhece a chave pública da vítima, isto é, `n` e `e`. Ele não conhece
+`d`, `p` nem `q`, e não tem acesso ao armazenamento da vítima. O que ele tem é
+acesso a um serviço de assinatura que, no modo *textbook*, assina qualquer
+inteiro submetido. O objetivo é produzir uma transação válida em nome da vítima,
+sem que ela a tenha assinado.
+
+Esse modelo é realista em sistemas que oferecem assinatura como serviço sem
+restringir o domínio das mensagens. Ele também corresponde à interface
+implementada em `ServicoDeAssinatura`, que em modo `livro` chama `sign_raw`.
+
+### 5.2 Execução do ataque de cegamento
+
+O ataque implementado em `atack.ataque_cego` segue exatamente a derivação da
+Seção 2.6:
+
+1. calcula o representante `H(m)` da transação maliciosa;
+2. sorteia `r` em `[1, n-1]` até obter `mdc(r, n) = 1`;
+3. calcula `c = H(m)·rᵉ mod n`;
+4. pede ao oráculo a assinatura de `c`;
+5. multiplica o resultado por `r⁻¹ mod n`;
+6. verifica a assinatura obtida com a chave pública.
+
+Se a verificação falhar, o ataque levanta erro. Se passar, o atacante tem uma
+assinatura válida para a transação original, sem ter pedido ao serviço que a
+assinasse explicitamente.
+
+### 5.3 Cenário fim a fim na blockchain
+
+`atack.cenario` monta o ataque completo:
+
+1. cria uma blockchain com dificuldade 4 e um esquema de hash;
+2. cria duas carteiras, vítima e atacante;
+3. a vítima minera um bloco e recebe a recompensa;
+4. o atacante monta uma transação da vítima para si mesmo, com metade do saldo;
+5. o atacante usa o serviço de assinatura da vítima como oráculo;
+6. obtém a assinatura por cegamento e a anexa à transação;
+7. a cadeia recebe a transação;
+8. o atacante minera um bloco e recebe a recompensa;
+9. verifica-se o saldo final e a validade da cadeia.
+
+No modo `livro`, o ataque tem sucesso: a transação é aceita, o saldo da vítima
+cai e o do atacante sobe. No modo `fdh`, o serviço recusa assinar inteiros
+arbitrários e o ataque não se completa. O teste automatizado verifica exatamente
+esse contraste, com valor de 25 moedas em uma recompensa de 50.
+
+### 5.4 Ataque de Bellcore
+
+`rsa.sign_crt` com `falha=True` corrompe `sₚ` e produz uma assinatura que não
+verifica. O teste `teste_sign_crt` confirma que a assinatura falha é diferente da
+correta e que a verificação a rejeita. Em um cenário real, o atacante não
+precisaria da assinatura válida: bastaria uma assinatura defeituosa para
+calcular `mdc(sᵉ - H(m), n)` e obter um fator de `n`. O projeto não executa essa
+etapa, mas a simulação deixa claro o ponto de falha.
+
+### 5.5 Defesas discutidas
+
+A defesa mais importante contra o cegamento é impedir que o signatário assine
+inteiros arbitrários. O serviço deve aceitar apenas mensagens bem formadas e
+aplicar o hash internamente, sem expor a operação crua `x ↦ xᵈ`. O modo `fdh` é
+uma forma de fazer isso, mas a implementação mostra uma sutileza: se o oráculo
+ainda devolver `xᵈ` para qualquer `x`, o ataque algébrico continua possível
+mesmo com hash, porque o atacante calcula `H(m)·rᵉ` e cega o próprio hash. A
+barreira efetiva é a restrição de domínio, não apenas a troca da função de hash.
+
+Contra o Bellcore, as defesas usuais são verificar a assinatura antes de
+liberá-la, usar redundância ou padding, e empregar contramedidas contra falhas,
+como cálculo redundante e comparação. A implementação didática apenas mostra a
+falha; não implementa essas contramedidas.
+
+---
+
+## 6. Resultados e discussão
+
+### 6.1 Testes
+
+A execução de `python3 tests.py` produz 15 testes aprovados:
 
 ```text
-(x mod m = y mod m) ∧ (x mod n = y mod n).
+ok      mdc
+ok      euclides/inverso
+ok      CRT
+ok      Miller-Rabin
+ok      geração de primos
+ok      ordem/unidades
+ok      RSA básico
+ok      FDH
+ok      RSA textbook
+ok      RSA numérico
+ok      assinatura CRT/Bellcore
+ok      ataque de cegamento
+ok      utils
+ok      blockchain
+ok      cenário de ataque
+
+todos os 15 testes passaram
 ```
 
-Esse é o critério que permite transportar uma igualdade modular para os
-componentes coprimos. Ele é útil, por exemplo, quando se quer provar uma
-igualdade módulo `p * q` provando separadamente as igualdades módulo `p` e
-módulo `q`.
+No teste de integração da blockchain, Alice minera e recebe 50. Ela envia 20 para
+Bob; após a mineração de Bob, Alice fica com 30 e Bob com 70. A transação
+duplicada é rejeitada, uma assinatura malformada é rejeitada e a alteração da
+recompensa de um bloco para 999 invalida a cadeia. Esses resultados confirmam que
+as regras de estado e de integridade estão conectadas.
 
-### 4.7 Síntese da formalização
+No cenário de ataque, o modo `livro` tem sucesso e o modo `fdh` falha. O valor
+observado é 25, metade da recompensa de 50. O resultado é consistente com a
+teoria: o ataque precisa de um oráculo que assine inteiros arbitrários.
 
-| Declaração | Conteúdo formal |
-|---|---|
-| `crt_exists` | Existência em `ℕ` para dois módulos coprimos. |
-| `crt_unique` | Unicidade em `ℕ` módulo `m * n`. |
-| `crt_int` | Existência em `ℤ` para resíduos arbitrários. |
-| `crt_int_unique` | Unicidade em `ℤ` módulo `m * n`. |
-| `crt_zmod_equiv` | Isomorfismo `ZMod (m * n) ≃+* ZMod m × ZMod n`. |
-| `crt_iff_components` | Igualdade em `ZMod (m * n)` iff igualdade das imagens no produto. |
+### 6.2 Por que o ataque funciona
 
-As seis declarações cobrem o TCR em suas formulações mais usuais: aritmética de
-naturais, aritmética de inteiros e álgebra de anéis. A formalização é
-deliberadamente modular: cada declaração reutiliza resultados da Mathlib ou
-declarações anteriores, sem duplicar provas.
+A assinatura RSA *textbook* é um homomorfismo multiplicativo. Isso significa que
+o signatário não consegue distinguir, pelo valor recebido, se está assinando uma
+mensagem legítima ou um produto que contém a mensagem que o atacante deseja. O
+fator `rᵉ` funciona como uma máscara: após a assinatura, a multiplicação por
+`r⁻¹` remove a máscara e deixa a assinatura desejada.
+
+O ataque não quebra a fatoração de `n` nem o problema RSA. Ele explora a
+interface: o serviço entrega a função de assinatura crua a quem a consulta. Em
+termos de projeto de protocolo, o erro está em confundir “saber assinar” com
+“assinar apenas o que se entende”.
+
+### 6.3 O papel do FDH
+
+O modo `fdh` reduz a estrutura algébrica da mensagem e é a escolha adequada para
+um esquema de assinatura. No entanto, o teste `teste_ataque_cego` mostra que o
+ataque algébrico ainda funciona se o oráculo expuser `sign_raw` e aceitar
+qualquer inteiro, independentemente do hash usado. Isso não é uma contradição: o
+que o teste faz é atacar uma função crua, não um serviço FDH bem implementado. O
+cenário fim a fim é mais realista, porque o serviço recusa a consulta fora do
+modo `livro`.
+
+A lição é que a segurança depende da composição entre esquema e interface. Um
+hash adequado é necessário, mas não suficiente se a API permitir que o atacante
+escolha o representante a ser assinado.
+
+### 6.4 Limitações do modelo
+
+O projeto é didático e não deve ser tratado como uma blockchain segura. Entre as
+limitações:
+
+- não há rede ponto a ponto, consenso distribuído, sincronização nem tratamento
+  de reorganizações;
+- não há persistência: a cadeia vive em memória durante a execução;
+- a dificuldade é fixa; não há ajuste periódico;
+- não há taxas de transação, limite de tamanho de bloco nem política de
+  priorização;
+- o timestamp é validado apenas como inteiro não negativo, sem regra de mediana
+  ou limite de futuro;
+- a geração de primos e o RSA usam a biblioteca padrão do Python, sem proteção
+  contra canais laterais, e as chaves ficam em memória;
+- o teste de primalidade é probabilístico;
+- o hash FDH é uma construção determinística sobre SHA-256, não uma função
+  aleatória ideal;
+- o ataque de Bellcore é simulado, mas a fatoração resultante não é executada;
+- a avaliação é empírica, baseada em testes, e não uma análise de segurança
+  completa.
+
+Essas limitações delimitam o que os resultados significam. Eles mostram que a
+implementação funciona nos cenários testados e que a vulnerabilidade didática é
+real, mas não autorizam concluir que o sistema é seguro em outros contextos.
 
 ---
 
-## 5. Verificação e compilação
+## 7. Conclusão
 
-### 5.1 Comando de compilação
+O trabalho implementou uma blockchain didática com transações autorizadas por
+assinaturas RSA e usou essa implementação como ponto de partida para discutir a
+teoria subjacente. Foram abordados aritmética modular, TCR, geração de chaves,
+correção do RSA, assinaturas, hash, árvores de Merkle, prova de trabalho e
+validação de estado. Em seguida, o próprio modelo foi atacado.
 
-```bash
-cd formal_verification
-./build.sh
-```
+O ataque de cegamento mostrou que a multiplicatividade do RSA *textbook* permite
+forjar assinaturas quando o signatário aceita inteiros arbitrários. O cenário fim
+a fim confirmou que a falha se propaga até a blockchain: uma transação em nome da
+vítima é aceita e altera saldos. O modo `fdh`, combinado com a restrição de
+domínio do serviço, impede o cenário. O ataque de Bellcore complementou a
+discussão ao mostrar como uma falha em um ramo da assinatura CRT pode levar à
+fatoração de `n`.
 
-O script compila, nesta ordem:
-
-1. `FormalVerification/ChineseRemainder.lean`;
-2. `FormalVerification.lean`;
-3. `CheckAxioms.lean`.
-
-A saída observada é:
-
-```text
-==> ChineseRemainder.lean
-==> FormalVerification.lean
-==> CheckAxioms.lean (diagnóstico)
-'FormalVerification.crt_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FormalVerification.crt_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FormalVerification.crt_int' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FormalVerification.crt_int_unique' depends on axioms: [propext, Quot.sound]
-'FormalVerification.crt_zmod_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FormalVerification.crt_iff_components' depends on axioms: [propext, Classical.choice, Quot.sound]
-
-Compilação concluída. Nenhum 'sorry' ou axioma artificial é usado;
-veja acima a lista de axiomas (apenas os padrão do Lean/Mathlib).
-```
-
-### 5.2 Ausência de `sorry`
-
-O comando
-
-```bash
-grep -rn -E "\bsorry\b|\badmit\b|^\s*axiom " formal_verification/FormalVerification
-```
-
-não produz saída. Isso indica que não há:
-
-- `sorry`, que fecharia uma meta sem prova;
-- `admit`, que é uma forma equivalente de admitir uma meta;
-- `axiom` local, que introduziria uma hipótese não provada.
-
-### 5.3 Axiomas usados
-
-Os axiomas listados são os axiomas padrão do Lean/Mathlib:
-
-- **`propext`**: extensionalidade proposicional; duas proposições logicamente
-  equivalentes são iguais.
-- **`Classical.choice`**: princípio da escolha na forma usada pela lógica
-  clássica.
-- **`Quot.sound`**: princípio de soundness para quocientes.
-
-Esses axiomas são aceitos pela comunidade Lean/Mathlib. O ponto relevante é que
-não há axioma específico do projeto, nem `sorryAx`. A declaração
-`crt_int_unique` usa apenas `propext` e `Quot.sound`, o que é consistente com
-sua prova mais direta.
-
-### 5.4 Reprodutibilidade
-
-A versão do Lean está fixada em `lean-toolchain`:
-
-```text
-leanprover/lean4:v4.36.0
-```
-
-A versão da Mathlib está fixada em `lakefile.toml`:
-
-```toml
-rev = "v4.36.0"
-```
-
-Assim, a compilação é reprodutível em uma instalação limpa, desde que as
-dependências sejam obtidas com `lake exe cache get` e `lake build`, conforme
-descrito em `formal_verification/README.md`.
+Como continuidade, seria natural adicionar persistência, rede e consenso,
+substituir a criptografia caseira por bibliotecas auditadas, implementar padding
+adequado e incluir testes de segurança mais sistemáticos. A contribuição deste
+relatório, porém, é mais modesta e mais útil para o aprendizado: partir de um
+código que funciona, explicar por que ele funciona e mostrar, concretamente, onde
+ele falha.
 
 ---
 
-## 6. Relação com o restante do projeto
+## Referências
 
-### 6.1 Onde o TCR é usado no código Python
-
-| Função Python | Uso do TCR |
-|---|---|
-| `numbertheory.crt` | Resolve sistemas com módulos dois a dois coprimos, combinando congruências duas a duas. |
-| `rsa.sign_crt` | Calcula a assinatura nos componentes `p` e `q` e recombina o resultado via TCR. |
-
-### 6.2 Correspondência conceitual
-
-| Declaração Lean | Uso correspondente no Python | O que a formalização garante |
-|---|---|---|
-| `crt_exists`, `crt_unique` | `numbertheory.crt` | O sistema tem solução única módulo o produto dos módulos. |
-| `crt_zmod_equiv`, `crt_iff_components` | `rsa.sign_crt` | A redução módulo `p` e `q` é um isomorfismo de anéis; igualdades podem ser checadas por componentes. |
-
-Essa tabela expressa uma **correspondência conceitual**, não uma verificação do
-código. A formalização prova o teorema abstrato; o Python implementa uma versão
-concreta. Um erro de implementação, de serialização ou de uso da API não seria
-detectado pela prova em Lean.
-
-### 6.3 Por que formalizar apenas o TCR?
-
-O TCR foi escolhido por três razões:
-
-1. **Centralidade:** ele é o resultado que sustenta a recombinação modular usada
-   na assinatura CRT e na resolução de sistemas de congruências.
-2. **Clareza:** o enunciado é preciso, bem delimitado e independente de
-   detalhes de implementação.
-3. **Viabilidade:** a Mathlib já oferece construções como
-   `Nat.chineseRemainder` e `ZMod.chineseRemainder`, o que permite concentrar o
-   trabalho na compreensão e na organização da prova, em vez de reimplementar
-   aritmética básica.
-
-A formalização do RSA exigiria hipóteses adicionais sobre primos, totiente,
-expoentes e periodicidade de potências. A formalização do ataque de cegamento
-exigiria modelar oráculos e probabilidade. Esses escopos foram deliberadamente
-excluídos para manter o trabalho focado e verificável.
-
-### 6.4 Validação empírica do código Python
-
-Embora não faça parte da prova formal, o código Python do projeto é validado
-empiricamente por `tests.py`, que executa 15 testes de unidade e integração.
-Entre eles estão testes do TCR, do RSA, da assinatura CRT, do ataque de
-cegamento, da blockchain e do cenário fim a fim. A demonstração `demo.py`
-reproduz numericamente os exemplos discutidos neste relatório.
-
-Essa validação empírica é complementar à prova formal, não substituta dela: os
-testes aumentam a confiança no código, mas não demonstram teoremas.
-
----
-
-## 7. Limitações e ameaças à validade
-
-1. **A prova é do modelo matemático, não do código.** A formalização prova o TCR
-   abstrato. O código Python pode conter bugs que a prova não vê.
-2. **Escopo binário.** A formalização cobre dois módulos coprimos. A rotina
-   Python aceita uma lista arbitrária de módulos. A extensão formal para listas
-   exigiria indução ou composição sucessiva, e não foi incluída.
-3. **Sem extração.** Não há extração de código Lean para Python nem ligação
-   automática entre os dois. A correspondência é argumentada, não provada.
-4. **Base de confiança.** A prova depende da correção do kernel do Lean, da
-   Mathlib e das versões fixadas. A confiança na Mathlib é compartilhada pela
-   comunidade, mas continua sendo uma hipótese metodológica.
-5. **Axiomas clássicos.** `propext`, `Classical.choice` e `Quot.sound` são
-   axiomas padrão. Eles não são “gratuitos”, mas são o preço usual de trabalhar
-   com lógica clássica e quocientes.
-6. **Fora do escopo.** A correção do RSA, a blockchain, o ataque de cegamento e
-   o teste de primalidade não foram formalizados.
-
----
-
-## 8. Conclusão
-
-Este trabalho formalizou em Lean 4 + Mathlib o Teorema Chinês dos Restos, com
-existência e unicidade em `ℕ` e em `ℤ`, além da forma algébrica como isomorfismo
-de anéis e de um critério de igualdade por componentes. A formalização compila
-sem `sorry` e sem axiomas artificiais; os únicos axiomas usados são os padrão do
-Lean/Mathlib.
-
-O resultado é uma prova verificável por máquina de um teorema central para a
-aritmética modular e para aplicações como a assinatura RSA via TCR. Ao mesmo
-tempo, o trabalho delimita claramente o que foi e o que não foi provado: a
-verificação cobre o TCR, não o código Python nem o RSA como um todo. Essa
-distinção é essencial para uma avaliação academicamente honesta do que a
-formalização oferece.
-
-Como trabalhos futuros, podem-se citar:
-
-- a generalização do TCR para uma família finita arbitrária de módulos;
-- a formalização da correção do RSA;
-- a modelagem formal do ataque de cegamento;
-- a ligação formal entre a especificação e uma implementação executável.
-
----
-
-## 9. Referências
-
-1. **Lean 4.** *The Lean Theorem Prover*. Disponível em:
-   <https://lean-lang.org/>.
-2. **Mathlib4.** *The Lean Mathematical Library*. Disponível em:
-   <https://github.com/leanprover-community/mathlib4>.
-3. **AVIGAD, J.; DE MOURA, L.; KONG, S.** *Theorem Proving in Lean 4*.
-   Disponível em: <https://lean-lang.org/theorem_proving_in_lean4/>.
-4. **BUENO, A.; et al.** *Mathematics in Lean*. Disponível em:
-   <https://leanprover-community.github.io/mathematics_in_lean/>.
-5. **GAUSS, C. F.** *Disquisitiones Arithmeticae*. 1801.
-6. **IRELAND, K.; ROSEN, M.** *A Classical Introduction to Modern Number
-   Theory*. 2. ed. Springer, 1990.
-7. **DUMMIT, D. S.; FOOTE, R. M.** *Abstract Algebra*. 3. ed. Wiley, 2003.
-8. **RIVEST, R. L.; SHAMIR, A.; ADLEMAN, L.** *A Method for Obtaining Digital
-   Signatures and Public-Key Cryptosystems*. Communications of the ACM, 1978.
-9. **CHAUM, D.** *Blind Signatures for Untraceable Payments*. CRYPTO, 1982.
+<!-- Inserir aqui as referências bibliográficas. -->
