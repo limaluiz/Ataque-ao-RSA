@@ -600,8 +600,8 @@ real, mas não autorizam concluir que o sistema é seguro em outros contextos.
 
 ## 7. Conclusão
 
-O trabalho implementou uma blockchain didática com transações autorizadas por
-assinaturas RSA e usou essa implementação como ponto de partida para discutir a
+A implementação de uma blockchain didática com transações autorizadas por
+assinaturas RSA nos ajudou a usar essa implementação como ponto de partida para discutir a
 teoria subjacente. Foram abordados aritmética modular, TCR, geração de chaves,
 correção do RSA, assinaturas, hash, árvores de Merkle, prova de trabalho e
 validação de estado. Em seguida, o próprio modelo foi atacado.
@@ -614,15 +614,23 @@ domínio do serviço, impede o cenário. O ataque de Bellcore complementou a
 discussão ao mostrar como uma falha em um ramo da assinatura CRT pode levar à
 fatoração de `n`.
 
-Como continuidade, seria natural adicionar persistência, rede e consenso,
-substituir a criptografia caseira por bibliotecas auditadas, implementar padding
-adequado e incluir testes de segurança mais sistemáticos. A contribuição deste
-relatório, porém, é mais modesta e mais útil para o aprendizado: partir de um
-código que funciona, explicar por que ele funciona e mostrar, concretamente, onde
-ele falha.
+Lembrem-se, via TCR o grupo (Z/91Z) é isomorfo a (Z/13Z) x (Z/7Z)... É claro que eu teria que abordar o primo preferdo do professor.
+Final do semestre, pessoal. Cada décimo a mais é uma vitória... kkkk
 
 ---
 
 ## Referências
 
-[]
+[Entendendo o BLockChain, IBM](https://www.ibm.com/br-pt/think/topics/blockchain)
+[Árvore de Mekler, Wikipédia](https://pt.wikipedia.org/wiki/%C3%81rvores_de_Merkle)
+
+Para o Método de Miller Rabin fizemos uma pesquisa usando o L.L.M da  Antropic do famoso Claude, conhecido pelos mais íntimos como Cláudio,
+para entender melhor como o método funciona. A correção do relatório e matérias explicativos também passaram por uma L.L.M para corrigir erros inseridos que acabamos por não achar numa revisão mais minunciosa.
+
+OBSERVAÇÃO: Seguem em anexos também nossas notas que usamos para rascunhar e entender bem os processos e ideias que envolvem o trabalho.
+
+---
+
+## Autores
+
+Luiz Antônio Alves de Lima e João Henrique Machado Candeira Oliveira
