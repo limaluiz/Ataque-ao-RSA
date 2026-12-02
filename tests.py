@@ -1,11 +1,4 @@
-"""
-Testes de integração do projeto.
-
-Execução:
-    python3 tests.py
-"""
-
-import atack
+import attack
 import numbertheory as nt
 import rsa
 import utils
@@ -161,15 +154,40 @@ def teste_sign_crt():
     assert not rsa.verify(msg, s_falha, chave.n, chave.e)
 
 
+def teste_politica_recusa_pedido_direto():
+    chave = rsa.keygen(128)
+    for modo in ("livro", "fdh"):
+        servico = attack.ServicoDeAssinatura(chave, rsa.Esquema(modo))
+        servico.proibir(b"pague 25")
+        try:
+            servico.assinar(b"pague 25")
+        except attack.ConsultaRecusada:
+            pass
+        else:
+            raise AssertionError(f"{modo}: pedido direto deveria ser recusado")
+
+
 def teste_ataque_cego():
     chave = rsa.keygen(128)
     msg = b"pague 25 para o atacante"
 
-    for modo in ("livro", "fdh"):
+    # Serviço honesto (assina o hash): funciona em 'livro', falha em 'fdh'.
+    for modo, deve_funcionar in (("livro", True), ("fdh", False)):
         esquema = rsa.Esquema(modo)
-        def oraculo(x, k=chave): return rsa.sign_raw(x, k)  # noqa: E731
-        s = atack.ataque_cego(msg, oraculo, chave.e, chave.n, esquema)
-        assert esquema.verificar(msg, s, chave.n, chave.e)
+        servico = attack.ServicoDeAssinatura(chave, esquema)
+        servico.proibir(msg)
+        try:
+            s = attack.ataque_cego(msg, servico.assinar, chave.e, chave.n, esquema)
+            assert deve_funcionar and esquema.verificar(msg, s, chave.n, chave.e)
+            assert esquema.h(msg, chave.n) not in servico.consultas
+        except attack.AtaqueFalhou:
+            assert not deve_funcionar
+
+    # O FDH não protege se o serviço expõe a potência crua.
+    esquema = rsa.Esquema("fdh")
+    def cru(b): return rsa.sign_raw(int.from_bytes(b, "big"), chave)  # noqa: E731
+    s = attack.ataque_cego(msg, cru, chave.e, chave.n, esquema)
+    assert esquema.verificar(msg, s, chave.n, chave.e)
 
 
 # Utilitários e blockchain
@@ -220,11 +238,11 @@ def teste_blockchain_integracao():
 
 
 def teste_cenario_ataque():
-    sucesso_livro, valor = atack.cenario("livro", bits=128)
+    sucesso_livro, valor = attack.cenario("livro", bits=128)
     assert sucesso_livro
     assert valor == 25
 
-    sucesso_fdh, valor_fdh = atack.cenario("fdh", bits=128)
+    sucesso_fdh, valor_fdh = attack.cenario("fdh", bits=128)
     assert not sucesso_fdh
     assert valor_fdh == 0
 
@@ -242,6 +260,7 @@ def main():
         ("RSA textbook", teste_rsa_textbook_multiplicativo),
         ("RSA numérico", teste_rsa_numerico),
         ("assinatura CRT/Bellcore", teste_sign_crt),
+        ("política do serviço", teste_politica_recusa_pedido_direto),
         ("ataque de cegamento", teste_ataque_cego),
         ("utils", teste_utils),
         ("blockchain", teste_blockchain_integracao),

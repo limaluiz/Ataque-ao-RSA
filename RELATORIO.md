@@ -10,12 +10,12 @@ correção do RSA, assinaturas digitais, funções de hash, Teorema Chinês dos 
 árvores de Merkle e prova de trabalho — e, em seguida, ataca a própria
 implementação.
 
-O ataque central é o de cegamento contra RSA *textbook*. Quando o signatário
+O ataque central é o de cegamento contra RSA _textbook_. Quando o signatário
 aceita assinar inteiros arbitrários, a propriedade multiplicativa do RSA permite
 que um atacante obtenha uma assinatura válida sem conhecer a chave privada.
 Também é simulado o ataque de Bellcore, que explora uma falha em um dos ramos da
 assinatura calculada via Teorema Chinês dos Restos. Os resultados mostram que o
-ataque de cegamento forja uma transação válida no modo *textbook* e deixa de
+ataque de cegamento forja uma transação válida no modo _textbook_ e deixa de
 funcionar quando o serviço restringe o domínio de assinatura ao hash de mensagens
 submetidas. A avaliação é empírica, apoiada em 15 testes automatizados e em uma
 demonstração numérica.
@@ -148,14 +148,14 @@ mantidos opcionalmente para a assinatura via TCR. A verificação rejeita
 assinaturas fora do intervalo `[0, n)` e compara `sᵉ mod n` com o hash da
 mensagem.
 
-### 2.4 RSA *textbook* e *full-domain hash*
+### 2.4 RSA _textbook_ e _full-domain hash_
 
 A implementação oferece dois modos de mapeamento da mensagem para um inteiro
 módulo `n`:
 
 - **`livro`**: o próprio inteiro da mensagem é reduzido módulo `n`. É o RSA
-  *textbook*, sem padding. Todo inteiro em `[0, n)` é um representante válido.
-- **`fdh`**: um *full-domain hash* determinístico, que expande SHA-256 com um
+  _textbook_, sem padding. Todo inteiro em `[0, n)` é um representante válido.
+- **`fdh`**: um _full-domain hash_ determinístico, que expande SHA-256 com um
   contador até cobrir o tamanho de `n` e reduz o resultado módulo `n`.
 
 A diferença é conceitual e prática. No modo `livro`, a função de assinatura é
@@ -196,7 +196,7 @@ simular uma falha em apenas um dos ramos.
 
 ### 2.6 Ataque de cegamento
 
-O ataque de cegamento explora a multiplicatividade do RSA *textbook*. Suponha que
+O ataque de cegamento explora a multiplicatividade do RSA _textbook_. Suponha que
 um serviço assine qualquer inteiro `x` submetido, devolvendo `xᵈ mod n`, e que o
 atacante queira a assinatura de uma mensagem `m` sem conhecer `d`.
 
@@ -220,7 +220,7 @@ s = s' · r⁻¹ = H(m)ᵈ (mod n),
 
 que é uma assinatura válida de `m`. O signatário não precisa saber qual mensagem
 assinou; por isso o nome “cegamento”. Em um sistema de assinaturas cegas, esse
-comportamento é uma funcionalidade. Em uma blockchain que usa RSA *textbook* como
+comportamento é uma funcionalidade. Em uma blockchain que usa RSA _textbook_ como
 autorização de transações, ele se torna uma vulnerabilidade.
 
 ### 2.7 Ataque de Bellcore
@@ -280,7 +280,7 @@ O projeto está organizado da seguinte forma:
 ├── numbertheory.py    ← aritmética modular, primos e TCR
 ├── rsa.py             ← chaves, hash, assinatura e verificação
 ├── utils.py           ← hash, endereços e árvore de Merkle
-├── atack.py           ← oráculo de assinatura e ataques
+├── attack.py           ← oráculo de assinatura e ataques
 ├── blockchain/
 │   ├── transition.py  ← transações
 │   ├── state.py       ← saldos e contadores
@@ -420,7 +420,7 @@ mas não oferecem segurança real.
 
 `tests.py` reúne 15 testes de unidade e integração. Eles cobrem mdc, Euclides
 estendido, inverso modular, TCR, Miller-Rabin, geração de primos, ordem e
-unidades, RSA básico, FDH, RSA *textbook*, exemplo numérico do RSA, assinatura
+unidades, RSA básico, FDH, RSA _textbook_, exemplo numérico do RSA, assinatura
 CRT, ataque de cegamento, utilitários, blockchain e o cenário de ataque fim a
 fim. `demo.py` complementa os testes com uma execução comentada, exibindo os
 valores intermediários dos exemplos.
@@ -438,7 +438,7 @@ nos casos testados.
 
 O atacante conhece a chave pública da vítima, isto é, `n` e `e`. Ele não conhece
 `d`, `p` nem `q`, e não tem acesso ao armazenamento da vítima. O que ele tem é
-acesso a um serviço de assinatura que, no modo *textbook*, assina qualquer
+acesso a um serviço de assinatura que, no modo _textbook_, assina qualquer
 inteiro submetido. O objetivo é produzir uma transação válida em nome da vítima,
 sem que ela a tenha assinado.
 
@@ -448,7 +448,7 @@ implementada em `ServicoDeAssinatura`, que em modo `livro` chama `sign_raw`.
 
 ### 5.2 Execução do ataque de cegamento
 
-O ataque implementado em `atack.ataque_cego` segue exatamente a derivação da
+O ataque implementado em `attack.ataque_cego` segue exatamente a derivação da
 Seção 2.6:
 
 1. calcula o representante `H(m)` da transação maliciosa;
@@ -464,7 +464,7 @@ assinasse explicitamente.
 
 ### 5.3 Cenário fim a fim na blockchain
 
-`atack.cenario` monta o ataque completo:
+`attack.cenario` monta o ataque completo:
 
 1. cria uma blockchain com dificuldade 4 e um esquema de hash;
 2. cria duas carteiras, vítima e atacante;
@@ -545,7 +545,7 @@ teoria: o ataque precisa de um oráculo que assine inteiros arbitrários.
 
 ### 6.2 Por que o ataque funciona
 
-A assinatura RSA *textbook* é um homomorfismo multiplicativo. Isso significa que
+A assinatura RSA _textbook_ é um homomorfismo multiplicativo. Isso significa que
 o signatário não consegue distinguir, pelo valor recebido, se está assinando uma
 mensagem legítima ou um produto que contém a mensagem que o atacante deseja. O
 fator `rᵉ` funciona como uma máscara: após a assinatura, a multiplicação por
@@ -606,7 +606,7 @@ teoria subjacente. Foram abordados aritmética modular, TCR, geração de chaves
 correção do RSA, assinaturas, hash, árvores de Merkle, prova de trabalho e
 validação de estado. Em seguida, o próprio modelo foi atacado.
 
-O ataque de cegamento mostrou que a multiplicatividade do RSA *textbook* permite
+O ataque de cegamento mostrou que a multiplicatividade do RSA _textbook_ permite
 forjar assinaturas quando o signatário aceita inteiros arbitrários. O cenário fim
 a fim confirmou que a falha se propaga até a blockchain: uma transação em nome da
 vítima é aceita e altera saldos. O modo `fdh`, combinado com a restrição de
@@ -625,4 +625,4 @@ ele falha.
 
 ## Referências
 
-<!-- Inserir aqui as referências bibliográficas. -->
+[]

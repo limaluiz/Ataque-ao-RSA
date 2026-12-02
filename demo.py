@@ -5,7 +5,7 @@ Execução:
     python3 demo.py
 """
 
-import atack
+import attack
 import numbertheory as nt
 import rsa
 from blockchain.chain import Blockchain, Carteira
@@ -109,8 +109,8 @@ def demo_ataque() -> None:
     esquema = rsa.Esquema("livro")
     msg = b"transfira 25 moedas para o atacante"
 
-    servico = atack.ServicoDeAssinatura(chave, esquema)
-    s = atack.ataque_cego(msg, servico.assinar, chave.e, chave.n, esquema)
+    servico = attack.ServicoDeAssinatura(chave, esquema)
+    s = attack.ataque_cego(msg, servico.assinar, chave.e, chave.n, esquema)
 
     print("O atacante NÃO conhece d.")
     print("Consulta ao oráculo: assinatura de H(m)·rᵉ mod N")
@@ -121,9 +121,9 @@ def demo_ataque() -> None:
 
     print()
     print("Cenário fim a fim na blockchain")
-    ok, valor = atack.cenario("livro", bits=128)
+    ok, valor = attack.cenario("livro", bits=128)
     print(f"  modo 'livro': ataque bem-sucedido = {ok}, valor = {valor}")
-    ok, valor = atack.cenario("fdh", bits=128)
+    ok, valor = attack.cenario("fdh", bits=128)
     print(f"  modo 'fdh':   ataque bem-sucedido = {ok}, valor = {valor}")
 
 

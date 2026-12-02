@@ -16,7 +16,7 @@ podem falhar.
   validação de transações, estado de saldos e contadores, recompensa de bloco.
 - **RSA**: geração de chaves, assinatura e verificação, assinatura via CRT,
   serialização de assinaturas e dois modos de hash (`livro` e `fdh`).
-- **Ataques**: ataque de cegamento contra RSA *textbook* e simulação do ataque
+- **Ataques**: ataque de cegamento contra RSA _textbook_ e simulação do ataque
   de Bellcore em um ramo da assinatura CRT.
 - **Avaliação empírica**: 15 testes de unidade e integração e uma demonstração
   numérica comentada.
@@ -32,7 +32,7 @@ O relatório completo está em [`RELATORIO.md`](RELATORIO.md).
 ├── numbertheory.py            ← mdc, Euclides estendido, inverso, TCR, Miller–Rabin
 ├── rsa.py                     ← chaves, FDH, assinatura/verificação, CRT, Bellcore
 ├── utils.py                   ← endereços, hash, árvore de Merkle
-├── atack.py                   ← oráculo de assinatura, ataque de cegamento, cenário
+├── attack.py                   ← oráculo de assinatura, ataque de cegamento, cenário
 ├── tests.py                   ← 15 testes de unidade e integração
 ├── demo.py                    ← demonstração numérica comentada
 └── blockchain/
@@ -64,12 +64,13 @@ ok      FDH
 ok      RSA textbook
 ok      RSA numérico
 ok      assinatura CRT/Bellcore
+ok      política do serviço
 ok      ataque de cegamento
 ok      utils
 ok      blockchain
 ok      cenário de ataque
 
-todos os 15 testes passaram
+todos os 16 testes passaram
 ```
 
 Os testes usam chaves pequenas (128 bits; a demonstração usa 256) e dificuldade
@@ -112,14 +113,30 @@ ao endereço do minerador.
 
 ### Ataque de cegamento
 
-No modo `livro` (RSA *textbook*), o serviço de assinatura aceita qualquer inteiro
-`x` e devolve `xᵈ mod n`. O atacante escolhe `r` coprimo com `n`, calcula
-`c = H(m)·rᵉ mod n`, pede a assinatura de `c` e multiplica o resultado por
-`r⁻¹ mod n`. Obtém `H(m)ᵈ`, uma assinatura válida de `m`, sem conhecer `d`.
+O serviço de assinatura (`attack.ServicoDeAssinatura`) tem o mesmo código nos
+dois modos: recebe um documento, calcula o representante `rep = H(documento)`,
+recusa representantes proibidos pela sua política, registra os que assina e
+devolve `repᵈ mod n`. A única diferença entre os modos é a função `H`.
 
-O cenário fim a fim (`atack.cenario`) usa esse ataque para forjar uma transação
-em nome da vítima. No modo `'livro'`, a transação é aceita e o saldo é desviado.
-No modo `'fdh'`, o serviço recusa assinar inteiros arbitrários e o ataque não se
+O atacante quer a assinatura de uma mensagem `m` que o serviço recusa. Ele
+escolhe `r` coprimo com `n`, calcula `c = H(m)·rᵉ mod n`, envia os bytes de `c`
+e multiplica a resposta por `r⁻¹ mod n`. Como `x ↦ xᵉ` é uma bijeção de
+`(ℤ/nℤ)*`, o valor `c` é uniforme e não revela `H(m)`.
+
+- No modo `livro`, `H(bytes(c)) = c`, a resposta é `cᵈ` e o atacante obtém
+  `H(m)ᵈ`: uma assinatura válida de `m`, sem conhecer `d` e sem que o
+  representante de `m` tenha sido consultado (falsificação no sentido EUF-CMA).
+- No modo `fdh`, a resposta é `H(bytes(c))ᵈ`. Para que ela desse `H(m)ᵈ` após o
+  cegamento ser desfeito, seria preciso `H(bytes(c)) ≡ H(m)·rᵉ`, isto é,
+  inverter `H`. O ataque falha (`AtaqueFalhou`).
+
+O FDH só protege porque o serviço aplica o hash antes de elevar a `d`: um
+serviço que expõe a potência crua `xᵈ mod n` é vulnerável mesmo com FDH na
+verificação (ver `teste_ataque_cego`).
+
+O cenário fim a fim (`attack.cenario`) usa esse ataque para forjar uma transação
+em nome da vítima, cujo serviço proíbe essa transação. No modo `'livro'`, a
+transação é aceita e o saldo é desviado; no modo `'fdh'`, o ataque não se
 completa.
 
 ### Ataque de Bellcore
@@ -132,7 +149,7 @@ executada.
 
 ## Resultados
 
-- `python3 tests.py`: **15/15 testes passam**.
+- `python3 tests.py`: **16/16 testes passam**.
 - A blockchain valida blocos, rejeita transações duplicadas, rejeita assinaturas
   malformadas e detecta adulteração de recompensa.
 - No cenário fim a fim, o ataque de cegamento forja uma assinatura válida no modo
@@ -150,5 +167,3 @@ executada.
   laterais; as chaves ficam em memória.
 - O teste de primalidade é probabilístico e o hash FDH é uma construção
   determinística sobre SHA-256.
-- A avaliação é empírica, baseada em testes, e não uma análise de segurança mais
-  ampla.
