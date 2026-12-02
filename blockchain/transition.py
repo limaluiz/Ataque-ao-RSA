@@ -1,18 +1,21 @@
 """
 A transação é a ação principal do sistema de blockchain.
-Ela representa a transferência de informação de um remetente para um destinatário.
+Ela representa a transferência de um valor de um remetente para um destinatário.
 
 Uma transação armazena um conjunto de informações:
-    - endereço do remetente (par de chaves de_n e de_e)
-    - uma assinatura de hash (assinatura)
+    - chave pública do remetente (de_n, de_e), da qual se deriva o endereço dele
+    - endereço do destinatário (para)
+    - valor transferido (valor)
+    - contador de transações do remetente (contador)
+    - assinatura do payload (assinatura)
 
-Para que uma transação seja validada, é necessário que cada uma delas seja assinada por meio do método payload(),
-o qual gera um hash baseado nas informações contidas na transação, e pelo método assinar().
-Ademais, a função id() implementa uma criptografia no payload() e na assinatura, usando o algoritmo SHA-256.
+Para que uma transação seja validada, é necessário que ela seja assinada: o método payload()
+serializa os campos da transação em bytes, e o método assinar() assina esses bytes por meio do Esquema.
+Ademais, a função id() calcula um hash SHA-256 do payload() e da assinatura, que identifica a transação.
 
-Por fim, temos metodo de verificação, como 
-    - verificar(): valida a estrutura da transação mediante a classe Esquema.
-    - verificar_formato(): verifica a estrutura da transação.
+Por fim, temos os métodos de verificação:
+    - validar_formato(): verifica a estrutura da transação (tipos e tamanhos).
+    - verificar(): verifica a assinatura da transação mediante a classe Esquema.
 
 """
 

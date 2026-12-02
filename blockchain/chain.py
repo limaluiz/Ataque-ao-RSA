@@ -1,16 +1,16 @@
 """
-A classe blockchain representa o nó da rede completa. 
+A classe Blockchain representa um único nó, sem rede.
 Ela guarda:
     - a lista de blocos
     - o alvo
-    - o meenpool (transações pendentes),
-    - estado atual
+    - a mempool (transações pendentes)
+    - o estado atual
     - o esquema
 
-*Método minerar*: a ação principal do blockchain. Essa função 
-    - Aplica todas as transações ao meenpool mediante as verificações e a cópia do estado.
-    - Após isso, constrói um bloco com o cabeçalho correspondente, calcula a prova de trabalho (Block.minerar())
-    - Por fim, acrescenta o bloco, adota um novo estado e redefine o meenpool.
+*Método minerar*: a ação principal da blockchain. Essa função
+    - Aplica as transações da mempool, em ordem, sobre uma cópia do estado, mantendo as que passam nas verificações.
+    - Após isso, constrói um bloco com o cabeçalho correspondente e calcula a prova de trabalho (Block.minerar()).
+    - Por fim, credita a recompensa ao minerador, acrescenta o bloco, adota o novo estado e esvazia a mempool.
 """
 import time
 import rsa
@@ -198,7 +198,8 @@ class Blockchain:
         try:
             estado = validar_cadeia(
                 self.blocos,
-                self.esquema
+                self.esquema,
+                self.alvo
             )
         except CadeiaInvalida:
             return False
@@ -206,9 +207,12 @@ class Blockchain:
         return estado == self.estado
 
 
-def validar_cadeia(blocos: list[Block], esquema: rsa.Esquema) -> Estado:
+def validar_cadeia(
+    blocos: list[Block], esquema: rsa.Esquema, alvo_esperado: int
+) -> Estado:
     """
     Reconstrói e verifica a blockchain desde o bloco gênese.
+    Todos os blocos devem usar o alvo_esperado (dificuldade da cadeia).
     Devolve o estado reconstruído; lança CadeiaInvalida na primeira falha.
     """
 
@@ -232,7 +236,7 @@ def validar_cadeia(blocos: list[Block], esquema: rsa.Esquema) -> Estado:
     if genesis.recompensa_para != b"" or genesis.recompensa_valor != 0:
         raise CadeiaInvalida(0, "genese com recompensa")
 
-    if not utils.alvo_valido(genesis.alvo):
+    if genesis.alvo != alvo_esperado or not utils.alvo_valido(genesis.alvo):
         raise CadeiaInvalida(0, "alvo")
 
     if type(genesis.timestamp) is not int or genesis.timestamp < 0:
@@ -246,8 +250,6 @@ def validar_cadeia(blocos: list[Block], esquema: rsa.Esquema) -> Estado:
 
     if int.from_bytes(genesis.hash(), utils.BYTEORDER) >= genesis.alvo:
         raise CadeiaInvalida(0, "prova de trabalho")
-
-    alvo_esperado = genesis.alvo
 
     for i in range(1, len(blocos)):
 

@@ -8,7 +8,7 @@ Execução:
 import atack
 import numbertheory as nt
 import rsa
-from chain import Blockchain, Carteira
+from blockchain.chain import Blockchain, Carteira
 
 
 def secao(titulo: str) -> None:

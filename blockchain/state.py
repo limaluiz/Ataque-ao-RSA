@@ -1,9 +1,10 @@
 """
-O Estado representa um conjunto de transações, ele armazena duas informações:
-    - saldos: valor que cada transação deseja movimentar;
-    - contadores: quantas transações cada usuário já realizou.
+O Estado representa o resultado das transações já aplicadas. Ele armazena duas informações:
+    - saldos: quanto cada endereço possui;
+    - contadores: quantas transações cada endereço já realizou.
 
-Para cada transação, o método aplicar realiza uma validação de formatado e assinatura, e só após isso, a transação é aplicada. 
+Para cada transação, o método aplicar valida o formato, a assinatura, o contador e o saldo do remetente,
+e só após isso a transação é aplicada.
 """
 
 from .transition import Tx

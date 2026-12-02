@@ -1,19 +1,9 @@
-import os
 import secrets
-import sys
 from typing import Callable
 
-# Como a blockchain foi escrita com imports "planos" (import rsa, from transition
-# import Tx) para usá-la como biblioteca, colocamos seu diretório no path:
-_BLOCKCHAIN_DIR = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "blockchain"
-)
-if _BLOCKCHAIN_DIR not in sys.path:
-    sys.path.insert(0, _BLOCKCHAIN_DIR)
-
-import numbertheory  # noqa: E402
-import rsa  # noqa: E402
-from chain import Blockchain, Carteira  # noqa: E402
+import numbertheory
+import rsa
+from blockchain.chain import Blockchain, Carteira
 
 
 class ServicoDeAssinatura:

@@ -1,19 +1,21 @@
 """
-A estrutura do block armazena um lote de transações e um cabeçalho.
-Todas as transações são representadas por um único hash calculado através de uma arvore de merkle.
+A estrutura do bloco armazena um lote de transações e um cabeçalho.
+Todas as transações são representadas por um único hash calculado através de uma árvore de Merkle.
 
-A cabeçalho armazena informações como:
-    - indice: local na cadeia
-    - prev: referencia ao block anterior
+O cabeçalho armazena informações como:
+    - indice: posição na cadeia
+    - prev: hash do bloco anterior
+    - timestamp: momento de criação do bloco
     - alvo: limite da prova de trabalho
+    - raiz_merkle: hash que resume todas as transações do bloco
     - nonce: número variado até o hash ficar abaixo do alvo
-    - recompensa_para,recompensa_valor: quem recebe a recompensa do bloco e quanto
+    - recompensa_para, recompensa_valor: quem recebe a recompensa do bloco e quanto
 
-*Prova de trabalho*: dado uma função de hash e um alvo, a prova de trabalho verifica a condição
+*Prova de trabalho*: dada uma função de hash e um alvo, a prova de trabalho verifica a condição
 
     hash(header || nonce) < alvo
 
-A partir dessa condição, a cadeia determina se um bloco é valido ou não.
+A partir dessa condição, a cadeia determina se um bloco é válido ou não.
 
 *Método minerar*: responsável por buscar um nonce que satisfaça a prova de trabalho.
 """

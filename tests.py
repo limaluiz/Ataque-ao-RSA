@@ -9,7 +9,7 @@ import atack
 import numbertheory as nt
 import rsa
 import utils
-from chain import Blockchain, Carteira
+from blockchain.chain import Blockchain, Carteira
 
 
 # Teoria dos números
