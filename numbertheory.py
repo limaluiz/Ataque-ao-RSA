@@ -33,7 +33,7 @@ def inverso_mod(a: int, n: int) -> int:
     if mdc(a, n) != 1:
         raise ValueError("inverso modular nao existe")
 
-    # Devido ao Teorema de Bezout-Barchet. Normalizamos para [0, n):
+    # Devido ao Teorema de Bézout-Bachet. Normalizamos para [0, n):
     # um expoente privado negativo não é um inteiro válido para pow().
     return euclides_estendido(a % n, n)[1] % n
 
@@ -67,7 +67,8 @@ def crt(residuos: list[int], modulos: list[int]) -> int:  # Teorema Chinês dos 
     return x % M
 
 
-def miller_rabin(n: int, k: int = 40) -> bool: # Não conhecia tive que pesquisar e precisei de ajuda para implementar
+# Não conhecia tive que pesquisar e precisei de ajuda para implementar
+def miller_rabin(n: int, k: int = 40) -> bool:
     '''
     Teste de primalidade de Miller-Rabin. Retorna False se n é composto
     (com certeza) e True se n é provavelmente primo (erro < 4⁻ᵏ).
@@ -124,7 +125,7 @@ def ordem(a: int, n: int) -> int:  # ordem de a em (Z/nZ)* — experimento 1
     if n <= 1:
         raise ValueError("modulo invalido")
 
-    a %= n # Coocando a definitivamente em (Z/nZ)*
+    a %= n  # Coocando a definitivamente em (Z/nZ)*
     if mdc(a, n) != 1:
         raise ValueError("a nao e invertivel modulo n")
 

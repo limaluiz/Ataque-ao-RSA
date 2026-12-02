@@ -72,9 +72,9 @@ ok      cenário de ataque
 todos os 15 testes passaram
 ```
 
-Os testes usam chaves pequenas (128–256 bits) e dificuldade de mineração baixa
-para rodar rapidamente. Em produção, `Carteira()` usa 2048 bits e
-`Blockchain()` usa 16 bits de dificuldade.
+Os testes usam chaves pequenas (128 bits; a demonstração usa 256) e dificuldade
+de mineração baixa para rodar rapidamente. Por padrão, `Carteira()` usa chaves
+de 1024 bits e `Blockchain()` usa 16 bits de dificuldade.
 
 ### Demonstração
 

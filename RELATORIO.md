@@ -226,8 +226,8 @@ autorização de transações, ele se torna uma vulnerabilidade.
 ### 2.7 Ataque de Bellcore
 
 O ataque de Bellcore explora erros de hardware durante a assinatura via TCR. Se
-o dispositivo calcula `sₚ` e `s_q` corretamente, mas uma falha corrompe apenas um
-dos ramos, a assinatura resultante `s` satisfaz a congruência em um primo e falha
+o dispositivo calcula um dos ramos (`s_q`, por exemplo) corretamente, mas uma
+falha corrompe o outro (`sₚ`), a assinatura resultante `s` satisfaz a congruência em um primo e falha
 no outro. Assim,
 
 ```text
@@ -250,8 +250,10 @@ hash do bloco é calculado sobre uma serialização determinística desses campo
 A raiz de Merkle resume a lista de transações. As folhas são hasheadas com um
 prefixo `0x00` e os nós internos com um prefixo `0x01`, o que evita ambiguidade
 entre folhas e nós. Quando a quantidade de nós em um nível é ímpar, o último é
-duplicado. A raiz permite detectar qualquer alteração em uma transação sem
-recalcular todos os hashes individualmente.
+duplicado; por isso, listas como `[a, b, c]` e `[a, b, c, c]` têm a mesma raiz.
+Nesta cadeia isso não é explorável, pois o contador impede que a mesma transação
+apareça duas vezes em um bloco válido. A raiz permite detectar qualquer
+alteração em uma transação a partir de um único hash de 32 bytes no cabeçalho.
 
 A prova de trabalho consiste em encontrar um nonce tal que o hash do bloco, visto
 como inteiro, seja menor que o alvo. Com dificuldade `d`, o alvo é `2^(256-d)`,
@@ -271,7 +273,7 @@ endereço indicado pelo minerador.
 
 ### 3.1 Organização do código
 
-O projeto está dividido em cinco partes principais:
+O projeto está organizado da seguinte forma:
 
 ```text
 .
@@ -391,15 +393,16 @@ verifica:
 
 1. índice correto e encadeamento pelo hash do anterior;
 2. alvo válido e igual ao alvo esperado;
-3. timestamp e nonce como inteiros não negativos;
-
-4. prova de trabalho, recalculando o hash;
-5. validade de cada transação, na ordem;
-6. valor exato da recompensa;
-7. coinbase aplicável ao endereço indicado.
+3. timestamp inteiro e não anterior ao do bloco anterior, e nonce inteiro não
+   negativo;
+4. raiz de Merkle igual à recalculada a partir das transações;
+5. prova de trabalho, recalculando o hash;
+6. validade de cada transação, na ordem;
+7. valor exato da recompensa;
+8. coinbase aplicável ao endereço indicado.
 
 O gênese tem regras próprias: índice zero, hash anterior nulo, sem transações,
-sem recompensa e com prova de trabalho válida. A validação é determinística e
+sem recompensa, timestamp inteiro não negativo e com prova de trabalho válida. A validação é determinística e
 pode ser repetida por qualquer participante que tenha a cadeia.
 
 ---
@@ -410,9 +413,9 @@ A avaliação foi empírica. O projeto não usa uma rede real nem dados de produ
 os experimentos rodam localmente, com chaves pequenas e dificuldade baixa, para
 que os resultados sejam reproduzíveis em tempo aceitável.
 
-Os testes usam chaves de 128 a 256 bits e dificuldade de mineração entre 3 e 4
-bits. Em produção, a carteira usa 2048 bits e a blockchain usa 16 bits de
-dificuldade. A diferença é intencional: chaves pequenas tornam a execução rápida,
+Os testes usam chaves de 128 bits (a demonstração usa 256) e dificuldade de
+mineração entre 3 e 4 bits. Por padrão, a carteira usa chaves de 1024 bits e a
+blockchain usa 16 bits de dificuldade. A diferença é intencional: chaves pequenas tornam a execução rápida,
 mas não oferecem segurança real.
 
 `tests.py` reúne 15 testes de unidade e integração. Eles cobrem mdc, Euclides
@@ -578,8 +581,8 @@ limitações:
 - a dificuldade é fixa; não há ajuste periódico;
 - não há taxas de transação, limite de tamanho de bloco nem política de
   priorização;
-- o timestamp é validado apenas como inteiro não negativo, sem regra de mediana
-  ou limite de futuro;
+- o timestamp é validado apenas como inteiro não decrescente ao longo da
+  cadeia, sem regra de mediana ou limite de futuro;
 - a geração de primos e o RSA usam a biblioteca padrão do Python, sem proteção
   contra canais laterais, e as chaves ficam em memória;
 - o teste de primalidade é probabilístico;
