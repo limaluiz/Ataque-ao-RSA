@@ -13,7 +13,7 @@ def alvo_valido(alvo: int) -> bool:
     return type(alvo) is int and 0 < alvo <= 2**256
 
 
-def endereco_de(n: int, e: int, tamanho: int = STAND_LENGTH) -> bytes:
+def endereco_de(n: int, e: int) -> bytes:
     """
     Gera o endereço associado a uma chave pública RSA.
 
@@ -29,7 +29,7 @@ def endereco_de(n: int, e: int, tamanho: int = STAND_LENGTH) -> bytes:
     if type(e) is not int or e <= 0:
         raise ValueError("Expoente RSA invalido")
 
-    if type(tamanho) is not int or not (1 <= tamanho <= 32):
+    if type(STAND_LENGTH) is not int or not (1 <= STAND_LENGTH <= 32):
         raise ValueError("Tamanho de endereco invalido")
 
     n_bytes = n.to_bytes((n.bit_length() + 7) // 8, BYTEORDER)
@@ -42,7 +42,7 @@ def endereco_de(n: int, e: int, tamanho: int = STAND_LENGTH) -> bytes:
         + e_bytes
     )
 
-    return hash_sha256(data)[:tamanho]
+    return hash_sha256(data)[:STAND_LENGTH]
 
 
 def merkle_root(leaves: list[bytes]) -> bytes:

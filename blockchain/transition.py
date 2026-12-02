@@ -11,7 +11,15 @@ class Tx:
     para: bytes
     valor: int
     contador: int
-    assinatura: int | None = None
+    # Assinatura serializada como em rsa.serializar_assinatura:
+    # big-endian, com exatamente o número de bytes de n.
+    assinatura: bytes | None = None
+
+    def tamanho_assinatura(self) -> int:
+        """
+        Número de bytes de n, que é o tamanho fixo da assinatura serializada.
+        """
+        return (self.de_n.bit_length() + 7) // 8
 
     def validar_formato(self) -> bool:
         """
@@ -36,16 +44,27 @@ class Tx:
         if type(self.contador) is not int or self.contador < 0:
             return False
 
-        if self.assinatura is not None and not isinstance(
-            self.assinatura, bytes
-        ):
-            return False
+        if self.assinatura is not None:
+            if not isinstance(self.assinatura, bytes):
+                return False
+
+            # Tamanho fixo: cada inteiro tem uma única serialização
+            # (sem variantes com zeros à esquerda).
+            if len(self.assinatura) != self.tamanho_assinatura():
+                return False
+
+            # Representante canônico da classe de s em Z_n: 0 <= s < n.
+            # Sem isso, s, s + n, s + 2n, ... verificariam todos,
+            # gerando ids diferentes para a mesma transação.
+            s = int.from_bytes(self.assinatura, utils.BYTEORDER)
+            if not 0 <= s < self.de_n:
+                return False
 
         return True
 
     def payload(self) -> bytes:
         """
-        Serializa liza os campos da classe retornando uma sequencia de bytes únicas.
+        Serializa os campos da classe retornando uma sequência de bytes única.
         *Campos utilizados*
         - de_n
         - de_e
@@ -72,7 +91,6 @@ class Tx:
             'assinatura': (self.assinatura.hex()
                            if self.assinatura is not None
                            else None)
-
         }
 
         data = json.dumps(fields, sort_keys=True, separators=(',', ':')).encode("utf-8")
@@ -94,5 +112,3 @@ class Tx:
             self.de_n,
             self.de_e
         )
-
-

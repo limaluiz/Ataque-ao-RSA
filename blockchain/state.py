@@ -1,4 +1,4 @@
-from transition import Tx
+from .transition import Tx      # uso como pacote: blockchain.state
 import rsa
 import utils
 
@@ -43,6 +43,17 @@ class Estado:
 
         self._saldos[para] = self.saldo(para) + valor
 
+    def __eq__(self, outro: object) -> bool:
+        """
+        Dois estados são iguais se têm os mesmos saldos e contadores.
+        """
+        if not isinstance(outro, Estado):
+            return NotImplemented
+
+        return (
+            self._saldos == outro._saldos and self._contadores == outro._contadores
+        )
+
     def copiar(self):
         """
         Retorna uma cópia independente do estado atual.
@@ -54,5 +65,3 @@ class Estado:
         novo._contadores = self._contadores.copy()
 
         return novo
-
-

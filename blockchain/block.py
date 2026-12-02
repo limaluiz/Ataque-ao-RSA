@@ -1,4 +1,4 @@
-from transition import Tx
+from .transition import Tx
 import time
 import utils
 import json
@@ -35,14 +35,21 @@ class Block:
         self.recompensa_para = recompensa_para
         self.recompensa_valor = recompensa_valor
 
-    def merkle(self) -> bytes:
+        # A raiz é calculada uma única vez e fica no cabeçalho.
+        # validar_cadeia recalcula a partir de txs e compara.
+        self.raiz_merkle = self.calcular_merkle()
+
+    def calcular_merkle(self) -> bytes:
+        """
+        Calcula a raiz de Merkle a partir dos ids das transações atuais.
+        """
         txID_list = [tx.id() for tx in self.txs]
 
         return utils.merkle_root(txID_list)
 
     def hash(self) -> bytes:
         """
-        Calcula o hash o cabeçalho do bloco
+        Calcula o hash do cabeçalho do bloco
         """
 
         fields = {
@@ -50,7 +57,7 @@ class Block:
             "prev": self.prev.hex(),
             "timestamp": self.timestamp,
             "alvo": self.alvo,
-            "merkle_root_hash": self.merkle().hex(),
+            "merkle_root_hash": self.raiz_merkle.hex(),
             "nonce": self.nonce,
             "recompensa_para": self.recompensa_para.hex(),
             "recompensa_valor": self.recompensa_valor
@@ -60,13 +67,8 @@ class Block:
 
     def minerar(self) -> None:
         """
-        Calcula um valor para nonce que satisfaça a prova de trabalho
+        Calcula um valor para nonce que satisfaça a prova de trabalho.
+        Testa o nonce atual antes de incrementar (inclui nonce = 0).
         """
-        while True:
+        while int.from_bytes(self.hash(), utils.BYTEORDER) >= self.alvo:
             self.nonce += 1
-            hash_value = int.from_bytes(self.hash(), utils.BYTEORDER)
-
-            if hash_value < self.alvo:
-                return
-
-

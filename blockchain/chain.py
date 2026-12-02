@@ -1,20 +1,33 @@
+import time
 import rsa
 import utils
-from transition import Tx
-from state import Estado
-from block import Block
+
+from .transition import Tx
+from .state import Estado
+from .block import Block
 
 RECOMPENSA_BLOCO = 50
 
 
+class CadeiaInvalida(Exception):
+    """
+    Lançada por validar_cadeia, indicando o bloco e a verificação que falhou.
+    """
+
+    def __init__(self, indice: int, motivo: str):
+        super().__init__(f"bloco {indice}: {motivo}")
+        self.indice = indice
+        self.motivo = motivo
+
+
 # Carteira
 class Carteira:
-    def __init__(self, bits: int = 2048):
+    def __init__(self, bits: int = 1024):
         self._key = rsa.keygen(bits)
 
     @property
     def endereco(self) -> bytes:
-        return utils.endereco_de(self._key.n, self._key.e, utils.STAND_LENGTH)
+        return utils.endereco_de(self._key.n, self._key.e)
 
     def nova_tx(self, para: bytes, valor: int, contador: int) -> Tx:
         return Tx(self._key.n, self._key.e, para, valor, contador)
@@ -25,8 +38,6 @@ class Carteira:
 
 # Blockchain
 class Blockchain:
-    recompensa_para: bytes
-    recompensa_valor: int
 
     def __init__(self, esquema: rsa.Esquema, dificuldade_bits: int = 16):
         if type(dificuldade_bits) is not int or not (
@@ -42,7 +53,8 @@ class Blockchain:
 
     def genesis(self) -> Block:
         """
-        Cria o bloco gênese.
+        Cria o bloco gênese. O timestamp é fixo (0) para que o gênese
+        seja o mesmo em toda instância.
         """
         first_block = Block(
             indice=0,
@@ -51,40 +63,46 @@ class Blockchain:
             nonce=0,
             txs=[],
             recompensa_para=b"",
-            recompensa_valor=0
+            recompensa_valor=0,
+            timestamp=0
         )
 
         first_block.minerar()
 
         return first_block
 
+    def proximo_contador(self, endereco: bytes) -> int:
+        """
+        Contador que a próxima transação de `endereco` deve usar:
+        contador no estado + transações dele ainda pendentes na mempool.
+        """
+        pendentes = sum(
+            1 for tx in self.mempool
+            if utils.endereco_de(tx.de_n, tx.de_e) == endereco
+        )
+        return self.estado.contador(endereco) + pendentes
+
     def receber(self, tx: Tx) -> bool:
         """
         Recebe e verifica se uma certa transação pode entrar no mempool
         """
 
-        if not tx.validar_formato():
-            return False
         if not tx.verificar(self.esquema):
             return False
 
-        # Impede transações duplicadas na mempool.
         tx_id = tx.id()
 
         if any(pendente.id() == tx_id for pendente in self.mempool):
             return False
 
-        # Cria um estado temporário.
         estado_temporario = self.estado.copiar()
         try:
-            # Reaplica as transações pendentes.
             for pendente in self.mempool:
                 estado_temporario.aplicar(
                     pendente,
                     self.esquema
                 )
 
-            # Verifica a nova transação.
             estado_temporario.aplicar(
                 tx,
                 self.esquema
@@ -131,7 +149,9 @@ class Blockchain:
             alvo=self.alvo,
             txs=transacoes_validas,
             recompensa_para=recompensa_para,
-            recompensa_valor=RECOMPENSA_BLOCO
+            recompensa_valor=RECOMPENSA_BLOCO,
+            # Nunca anterior ao bloco anterior.
+            timestamp=max(ultimo_bloco.timestamp, int(time.time()))
         )
 
         # Executa a mineração.
@@ -146,15 +166,8 @@ class Blockchain:
         self.blocos.append(novo_bloco)
         self.estado = estado_temporario
 
-        # Remove da mempool as transações incluídas.
-        ids_incluidos = {
-            tx.id()
-            for tx in transacoes_validas
-        }
-        self.mempool = [
-            tx for tx in self.mempool
-            if tx.id() not in ids_incluidos
-        ]
+        # As válidas entraram no bloco; as que falharam são descartadas.
+        self.mempool = []
 
         return novo_bloco
 
@@ -163,126 +176,109 @@ class Blockchain:
 
     def validar(self) -> bool:
         """
-        Verifica a validade da cadeia de blocos.
+        Verifica a validade da cadeia de blocos e se o estado atual
+        coincide com o estado reconstruído desde o gênese.
+        Para saber o motivo de uma falha, chame validar_cadeia diretamente.
         """
 
-        return validar_cadeia(
-            self.blocos,
-            self.esquema
-        )
+        try:
+            estado = validar_cadeia(
+                self.blocos,
+                self.esquema
+            )
+        except CadeiaInvalida:
+            return False
+
+        return estado == self.estado
 
 
-def validar_cadeia(blocos: list[Block], esquema: rsa.Esquema) -> bool:
+def validar_cadeia(blocos: list[Block], esquema: rsa.Esquema) -> Estado:
     """
     Reconstrói e verifica a blockchain desde o bloco gênese.
+    Devolve o estado reconstruído; lança CadeiaInvalida na primeira falha.
     """
 
     if not blocos:
-        return False
+        raise CadeiaInvalida(0, "cadeia vazia")
 
     estado = Estado()
 
     genesis = blocos[0]
 
     # Validação do bloco gênese
-
     if genesis.indice != 0:
-        return False
+        raise CadeiaInvalida(0, "indice")
 
     if genesis.prev != bytes(32):
-        return False
+        raise CadeiaInvalida(0, "encadeamento")
 
     if genesis.txs:
-        return False
+        raise CadeiaInvalida(0, "genese com transacoes")
 
-    if genesis.recompensa_para != b"":
-        return False
-
-    if genesis.recompensa_valor != 0:
-        return False
+    if genesis.recompensa_para != b"" or genesis.recompensa_valor != 0:
+        raise CadeiaInvalida(0, "genese com recompensa")
 
     if not utils.alvo_valido(genesis.alvo):
-        return False
+        raise CadeiaInvalida(0, "alvo")
 
     if type(genesis.timestamp) is not int or genesis.timestamp < 0:
-        return False
+        raise CadeiaInvalida(0, "timestamp")
 
     if type(genesis.nonce) is not int or genesis.nonce < 0:
-        return False
+        raise CadeiaInvalida(0, "nonce")
 
-    genesis_hash = genesis.hash()
+    if genesis.raiz_merkle != utils.merkle_root([]):
+        raise CadeiaInvalida(0, "merkle")
 
-    if int.from_bytes(genesis_hash, utils.BYTEORDER) >= genesis.alvo:
-        return False
+    if int.from_bytes(genesis.hash(), utils.BYTEORDER) >= genesis.alvo:
+        raise CadeiaInvalida(0, "prova de trabalho")
 
     alvo_esperado = genesis.alvo
-
-    # Validação dos demais blocos
 
     for i in range(1, len(blocos)):
 
         bloco = blocos[i]
         bloco_anterior = blocos[i - 1]
 
-        # 1. Índice
-
         if bloco.indice != i:
-            return False
-
-        # 2. Encadeamento
+            raise CadeiaInvalida(i, "indice")
 
         if bloco.prev != bloco_anterior.hash():
-            return False
+            raise CadeiaInvalida(i, "encadeamento")
 
-        # 3. Alvo de mineração
+        if bloco.alvo != alvo_esperado or not utils.alvo_valido(bloco.alvo):
+            raise CadeiaInvalida(i, "alvo")
 
-        if bloco.alvo != alvo_esperado:
-            return False
-
-        if not utils.alvo_valido(bloco.alvo):
-            return False
-
-        # 4. Timestamp e nonce
-
-        if type(bloco.timestamp) is not int or bloco.timestamp < 0:
-            return False
+        if (type(bloco.timestamp) is not int
+                or bloco.timestamp < bloco_anterior.timestamp):
+            raise CadeiaInvalida(i, "timestamp")
 
         if type(bloco.nonce) is not int or bloco.nonce < 0:
-            return False
+            raise CadeiaInvalida(i, "nonce")
 
-        # 5. Prova de trabalho
+        raiz = utils.merkle_root([tx.id() for tx in bloco.txs])
 
-        valor_hash = int.from_bytes(
-            bloco.hash(),
-            utils.BYTEORDER
-        )
+        if bloco.raiz_merkle != raiz:
+            raise CadeiaInvalida(i, "merkle")
 
-        if valor_hash >= bloco.alvo:
-            return False
-
-        # 6. Validação das transações
+        if int.from_bytes(bloco.hash(), utils.BYTEORDER) >= bloco.alvo:
+            raise CadeiaInvalida(i, "prova de trabalho")
 
         for tx in bloco.txs:
-
             try:
                 estado.aplicar(tx, esquema)
-
-            except (ValueError, TypeError):
-                return False
-
-        # 7. Validação da recompensa
+            except (ValueError, TypeError) as ex:
+                raise CadeiaInvalida(i, str(ex)) from ex
 
         if bloco.recompensa_valor != RECOMPENSA_BLOCO:
-            return False
+            raise CadeiaInvalida(i, "valor da recompensa")
 
         try:
             estado.aplicar_coinbase(
                 bloco.recompensa_para,
                 bloco.recompensa_valor
             )
+        except (ValueError, TypeError) as ex:
+            raise CadeiaInvalida(i, str(ex)) from ex
 
-        except (ValueError, TypeError):
-            return False
-
-    return True
-
+    return estado
