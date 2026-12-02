@@ -624,7 +624,7 @@ Final do semestre, pessoal. Cada décimo a mais é uma vitória... kkkk
 [Entendendo o BLockChain, IBM](https://www.ibm.com/br-pt/think/topics/blockchain)
 [Árvore de Mekler, Wikipédia](https://pt.wikipedia.org/wiki/%C3%81rvores_de_Merkle)
 
-Para o Método de Miller Rabin fizemos uma pesquisa usando o L.L.M da  Antropic do famoso Claude, conhecido pelos mais íntimos como Cláudio,
+Para o Método de Miller Rabin fizemos uma pesquisa usando o L.L.M da Antropic do famoso Claude, conhecido pelos mais íntimos como Cláudio,
 para entender melhor como o método funciona. A correção do relatório e matérias explicativos também passaram por uma L.L.M para corrigir erros inseridos que acabamos por não achar numa revisão mais minunciosa.
 
 OBSERVAÇÃO: Seguem em anexos também nossas notas que usamos para rascunhar e entender bem os processos e ideias que envolvem o trabalho.
