@@ -65,7 +65,7 @@ resultados e as limitações, e a Seção 7 conclui.
 Para inteiros `a`, `b` e um módulo positivo `n`, escreve-se
 
 ```text
-a ≡ b (mod n)
+a = b (mod n)
 ```
 
 quando `n` divide `a - b`. A relação é de equivalência e é compatível com soma e
@@ -75,8 +75,8 @@ O Teorema Chinês dos Restos (TCR) afirma que, se `m` e `n` são coprimos, entã
 sistema
 
 ```text
-x ≡ a (mod m)
-x ≡ b (mod n)
+x = a (mod m)
+x = b (mod n)
 ```
 
 tem solução, e duas soluções quaisquer são congruentes módulo `m · n`. A
@@ -91,35 +91,35 @@ sistemas com uma lista de módulos dois a dois coprimos, combinando as
 congruências sucessivamente. A função `rsa.sign_crt` usa o caso de dois módulos,
 com os primos `p` e `q`, para calcular assinaturas de forma mais eficiente.
 
-Um exemplo pequeno: para `x ≡ 2 (mod 5)` e `x ≡ 3 (mod 7)`, a solução é
+Um exemplo pequeno: para `x = 2 (mod 5)` e `x = 3 (mod 7)`, a solução é
 `x = 17`, única módulo `35`. A implementação retorna exatamente esse
 representante canônico.
 
 ### 2.2 RSA: geração de chaves e correção
 
 O RSA parte de dois primos distintos `p` e `q`, define `n = p · q` e
-`φ(n) = (p - 1)(q - 1)`. Escolhe-se um expoente público `e` coprimo com `φ(n)` e
-calcula-se o expoente privado `d` como o inverso de `e` módulo `φ(n)`, de modo
+`/phi(n) = (p - 1)(q - 1)`. Escolhe-se um expoente público `e` coprimo com `/phi(n)` e
+calcula-se o expoente privado `d` como o inverso de `e` módulo `/phi(n)`, de modo
 que
 
 ```text
-e · d ≡ 1 (mod φ(n)).
+e · d = 1 (mod /phi(n)).
 ```
 
 A chave pública é o par `(n, e)`; a chave privada é `d`, acompanhada de `p` e
 `q` quando se deseja usar o TCR.
 
-A correção da descriptografia, `(mᵉ)ᵈ ≡ m (mod n)`, é imediata quando
+A correção da descriptografia, `(mᵉ)ᵈ = m (mod n)`, é imediata quando
 `mdc(m, n) = 1`, pois o Teorema de Euler garante que
-`m^φ(n) ≡ 1 (mod n)`. O caso em que `m` não é coprimo com `n` também é válido,
-mas exige o TCR: se `m ≡ 0 (mod p)`, então ambos os lados são `0` módulo `p`;
+`m^/phi(n) = 1 (mod n)`. O caso em que `m` não é coprimo com `n` também é válido,
+mas exige o TCR: se `m = 0 (mod p)`, então ambos os lados são `0` módulo `p`;
 caso contrário, aplica-se o Pequeno Teorema de Fermat módulo `p`. O mesmo
 argumento vale módulo `q`, e a igualdade segue módulo `n = p · q`. Esse detalhe
 importa porque, em uma implementação real, a mensagem pode ser múltipla de `p`
 ou de `q`.
 
 O exemplo clássico usado na demonstração é `p = 61`, `q = 53`, `n = 3233`,
-`φ(n) = 3120`, `e = 17` e `d = 2753`. A demonstração inclui o caso `m = 61`, que
+`/phi(n) = 3120`, `e = 17` e `d = 2753`. A demonstração inclui o caso `m = 61`, que
 não é coprimo com `n`, justamente para evidenciar a necessidade do argumento via
 TCR.
 
@@ -135,7 +135,7 @@ s = H(m)ᵈ mod n,
 e a verificação consiste em checar
 
 ```text
-sᵉ ≡ H(m) (mod n).
+sᵉ = H(m) (mod n).
 ```
 
 A assinatura só é válida se o verificador obtiver o mesmo representante que o
@@ -179,14 +179,14 @@ signatário conhece `p` e `q`, pode calcular a assinatura separadamente em cada
 primo:
 
 ```text
-dₚ = d mod (p - 1),     sₚ = H(m)^dₚ mod p,
+d_p = d mod (p - 1),     s_p = H(m)^d_p mod p,
 d_q = d mod (q - 1),    s_q = H(m)^d_q mod q.
 ```
 
 Em seguida, recombina-se o par via TCR:
 
 ```text
-k = q⁻¹ · (sₚ - s_q) mod p,
+k = q⁻¹ · (s_p - s_q) mod p,
 s = s_q + k · q mod n.
 ```
 
@@ -227,15 +227,15 @@ autorização de transações, ele se torna uma vulnerabilidade.
 
 O ataque de Bellcore explora erros de hardware durante a assinatura via TCR. Se
 o dispositivo calcula um dos ramos (`s_q`, por exemplo) corretamente, mas uma
-falha corrompe o outro (`sₚ`), a assinatura resultante `s` satisfaz a congruência em um primo e falha
+falha corrompe o outro (`s_p`), a assinatura resultante `s` satisfaz a congruência em um primo e falha
 no outro. Assim,
 
 ```text
-sᵉ - H(m) ≡ 0 (mod q)    mas    sᵉ - H(m) ≢ 0 (mod p).
+sᵉ - H(m) = 0 (mod q)    mas    sᵉ - H(m) ≢ 0 (mod p).
 ```
 
 Portanto `mdc(sᵉ - H(m), n)` revela `q` (ou `p`), e a fatoração de `n` expõe a
-chave privada. A implementação simula a falha somando `1` ao ramo `sₚ`; o
+chave privada. A implementação simula a falha somando `1` ao ramo `s_p`; o
 objetivo didático é observar que a assinatura deixa de verificar. A etapa de
 fatoração propriamente dita não é executada, mas o argumento teórico é
 apresentado porque explica por que um único erro pode destruir a chave.
@@ -305,7 +305,7 @@ sem reescrever a cadeia.
 - `inverso_mod`, que usa o Euclides estendido e normaliza o resultado para
   `[0, n)`;
 - `crt`, que combina congruências iterativamente;
-- `miller_rabin`, com 40 rodadas e bases aleatórias;
+- `miller_rabin`, com 91 ("primo" preferido do Luciano kkk) rodadas e bases aleatórias;
 - `gerar_primo`, que força o bit mais alto e o bit menos significativo, garante
   tamanho exato e testa primalidade;
 - `ordem` e `unidades`, usadas em experimentos com o grupo multiplicativo.
@@ -315,7 +315,7 @@ parcial `x` válida módulo `M`, o produto dos módulos já processados. Para o 
 módulo `m`, procura-se `t` tal que
 
 ```text
-x + M·t ≡ r (mod m),
+x + M·t = r (mod m),
 ```
 
 o que dá `t = (r - x)·M⁻¹ mod m`. A solução é atualizada para `x + M·t`, e `M`
@@ -323,7 +323,7 @@ passa a `M·m`. Ao final, `x mod M` é o representante canônico.
 
 O teste de primalidade é probabilístico. Miller-Rabin nunca aceita um composto
 com certeza absoluta, mas pode aceitar um composto com probabilidade pequena. Com
-40 rodadas, a probabilidade de erro é inferior a `4⁻⁴⁰`. Para os testes do
+91 rodadas, a probabilidade de erro é inferior a `4⁻⁹¹`. Para os testes do
 projeto, isso é suficiente; para produção, recomenda-se usar bibliotecas
 auditadas e parâmetros adequados.
 
@@ -331,16 +331,16 @@ auditadas e parâmetros adequados.
 
 `rsa.py` define a estrutura `Chave`, com `n`, `e`, `d`, `p` e `q`. A geração de
 chaves escolhe `p` e `q` com metade dos bits cada, verifica que são distintos,
-calcula `φ(n)`, exige `mdc(e, φ(n)) = 1` e obtém `d` por inverso modular.
+calcula `/phi(n)`, exige `mdc(e, /phi(n)) = 1` e obtém `d` por inverso modular.
 
 O hash tem dois modos. No modo `livro`, a mensagem é interpretada como inteiro
 grande e reduzida módulo `n`. No modo `fdh`, blocos de SHA-256 são concatenados
 com um contador até atingir o tamanho do módulo, e o resultado é reduzido módulo
 `n`. O modo `fdhl` é um alias de `fdh`, mantido por compatibilidade.
 
-A assinatura direta é `pow(H(m), d, n)`. A assinatura CRT calcula `dₚ`, `d_q`,
-`sₚ` e `s_q` e recombina com o inverso de `q` módulo `p`. A opção `falha=True`
-corrompe `sₚ`, simulando o cenário de Bellcore. Há também `sign_raw`, que assina
+A assinatura direta é `pow(H(m), d, n)`. A assinatura CRT calcula `d_p`, `d_q`,
+`s_p` e `s_q` e recombina com o inverso de `q` módulo `p`. A opção `falha=True`
+corrompe `s_p`, simulando o cenário de Bellcore. Há também `sign_raw`, que assina
 um inteiro sem hash; é essa função que o oráculo do ataque expõe.
 
 A verificação checa o formato da assinatura, rejeita valores fora de `[0, n)` e
@@ -483,7 +483,7 @@ esse contraste, com valor de 25 moedas em uma recompensa de 50.
 
 ### 5.4 Ataque de Bellcore
 
-`rsa.sign_crt` com `falha=True` corrompe `sₚ` e produz uma assinatura que não
+`rsa.sign_crt` com `falha=True` corrompe `s_p` e produz uma assinatura que não
 verifica. O teste `teste_sign_crt` confirma que a assinatura falha é diferente da
 correta e que a verificação a rejeita. Em um cenário real, o atacante não
 precisaria da assinatura válida: bastaria uma assinatura defeituosa para

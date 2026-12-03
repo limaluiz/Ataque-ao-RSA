@@ -25,7 +25,7 @@ def demo_crt() -> None:
     a, b = 2, 3
     x = nt.crt([a, b], [m, n])
 
-    print(f"Sistema: x ≡ {a} (mod {m}) e x ≡ {b} (mod {n})")
+    print(f"Sistema: x = {a} (mod {m}) e x = {b} (mod {n})")
     print(f"Solução encontrada: x = {x}")
     print(f"Verificação: {x} mod {m} = {x % m}, {x} mod {n} = {x % n}")
     print(f"mdc({m}, {n}) = {nt.mdc(m, n)}")
@@ -51,9 +51,9 @@ def demo_rsa() -> None:
 
     print(f"p = {p}, q = {q}")
     print(f"N = p*q = {n}")
-    print(f"φ(N) = (p-1)(q-1) = {phi}")
-    print(f"e = {e}, d = e⁻¹ mod φ(N) = {d}")
-    print(f"e*d mod φ(N) = {(e * d) % phi}")
+    print(f"phi(N) = (p-1)(q-1) = {phi}")
+    print(f"e = {e}, d = e⁻¹ mod phi(N) = {d}")
+    print(f"e*d mod phi(N) = {(e * d) % phi}")
 
     for m in (65, 61, 0):
         c = pow(m, e, n)
@@ -69,7 +69,7 @@ def demo_rsa() -> None:
             print("  gcd(m,N)!=1: caso que exige o TCR (múltiplo de p ou q)")
 
     print()
-    print("Euler: para m=65, m^φ(N) mod N =", pow(65, phi, n))
+    print("Euler: para m=65, m^phi(N) mod N =", pow(65, phi, n))
 
     chave = rsa.Chave(n, e, d, p, q)
     msg = b"exemplo"
@@ -85,19 +85,19 @@ def demo_blockchain() -> None:
 
     esquema = rsa.Esquema("fdh")
     cadeia = Blockchain(esquema, dificuldade_bits=4)
-    alice = Carteira(256)
-    bob = Carteira(256)
+    luciano = Carteira(256)
+    tengan = Carteira(256)
 
-    cadeia.minerar(alice.endereco)
-    print("Alice minerou; saldo =", cadeia.saldo(alice.endereco))
+    cadeia.minerar(luciano.endereco)
+    print("luciano minerou; saldo =", cadeia.saldo(luciano.endereco))
 
-    tx = alice.nova_tx(bob.endereco, 20, 0)
-    alice.assinar_tx(tx, esquema)
+    tx = luciano.nova_tx(tengan.endereco, 20, 0)
+    luciano.assinar_tx(tx, esquema)
     print("Transação aceita:", cadeia.receber(tx))
 
-    cadeia.minerar(bob.endereco)
-    print("Saldo Alice:", cadeia.saldo(alice.endereco))
-    print("Saldo Bob:  ", cadeia.saldo(bob.endereco))
+    cadeia.minerar(tengan.endereco)
+    print("Saldo luciano:", cadeia.saldo(luciano.endereco))
+    print("Saldo tengan:  ", cadeia.saldo(tengan.endereco))
     print("Cadeia válida:", cadeia.validar())
     print("Transação duplicada rejeitada:", not cadeia.receber(tx))
 
@@ -113,11 +113,13 @@ def demo_ataque() -> None:
     s = attack.ataque_cego(msg, servico.assinar, chave.e, chave.n, esquema)
 
     print("O atacante NÃO conhece d.")
-    print("Consulta ao oráculo: assinatura de H(m)·rᵉ mod N")
+    print("Consulta ao oráculo: assinatura de H(m).rᵉ mod N")
     print("Assinatura forjada verificada:", esquema.verificar(msg, s, chave.n, chave.e))
     print()
     print("Por que funciona:")
-    print("  (H(m)·rᵉ)ᵈ · r⁻¹ ≡ H(m)ᵈ · r · r⁻¹ ≡ H(m)ᵈ (mod N)")
+    print("  (H(m).rᵉ)ᵈ . r⁻¹ = H(m)ᵈ . r . r⁻¹ = H(m)ᵈ (mod N)")
+
+
 
     print()
     print("Cenário fim a fim na blockchain")

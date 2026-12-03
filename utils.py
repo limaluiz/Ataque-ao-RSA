@@ -60,3 +60,4 @@ def merkle_root(leaves: list[bytes]) -> bytes:
         level = [hash_sha256(b"\x01" + level[i] + level[i + 1])
                  for i in range(0, len(level), 2)]
     return level[0]
+

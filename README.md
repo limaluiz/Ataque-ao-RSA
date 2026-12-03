@@ -141,7 +141,7 @@ completa.
 
 ### Ataque de Bellcore
 
-A assinatura via CRT calcula `sₚ` e `s_q` separadamente. Se uma falha corromper
+A assinatura via CRT calcula `s_p` e `s_q` separadamente. Se uma falha corromper
 apenas um dos ramos, a assinatura deixa de verificar. Em um cenário real, o erro
 permite calcular `mdc(sᵉ - H(m), n)` e fatorar `n`. A implementação simula a
 falha e verifica que a assinatura é rejeitada; a etapa de fatoração não é

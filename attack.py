@@ -6,6 +6,7 @@ import rsa
 from blockchain.chain import Blockchain, Carteira
 
 
+
 class ConsultaRecusada(Exception):
     '''O serviço de assinatura recusou a consulta por política.'''
 
@@ -57,12 +58,12 @@ def ataque_cego(
     Ataque de cegamento (blind signature) contra RSA textbook.
 
     Escolhemos r invertível, enviamos ao oráculo o documento cujos bytes
-    representam c = H(m)·rᵉ mod n e multiplicamos a resposta por r⁻¹.
+    representam c = H(m).rᵉ mod n e multiplicamos a resposta por r⁻¹.
 
     - Modo 'livro': H(bytes(c)) = c, logo a resposta é cᵈ e
-          (H(m)·rᵉ)ᵈ · r⁻¹ ≡ H(m)ᵈ · r · r⁻¹ ≡ H(m)ᵈ (mod n).
+          (H(m).rᵉ)ᵈ . r⁻¹ = H(m)ᵈ . r . r⁻¹ = H(m)ᵈ (mod n).
     - Modo 'fdh': a resposta é H(bytes(c))ᵈ, que só daria H(m)ᵈ se
-      H(bytes(c)) ≡ H(m)·rᵉ — o que exigiria inverter H.
+      H(bytes(c)) = H(m).rᵉ — o que exigiria inverter H.
 
     Levanta AtaqueFalhou se a assinatura final não verificar.
     '''
@@ -71,8 +72,8 @@ def ataque_cego(
 
     alvo = esquema.h(payload, n)
 
-    # r em [2, n-1] e invertível. Com mdc(e, φ(n)) = 1, x ↦ xᵉ é bijeção
-    # de (Z/nZ)*, então rᵉ ≡ 1 só para r = 1: nesse caso c = H(m) e o
+    # r em [2, n-1] e invertível. Com mdc(e, phi(n)) = 1, x ↦ xᵉ é bijeção
+    # de (Z/nZ)*, então rᵉ = 1 só para r = 1: nesse caso c = H(m) e o
     # serviço recusaria a consulta.
     while True:
         r = secrets.randbelow(n - 2) + 2

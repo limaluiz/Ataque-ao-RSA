@@ -1,6 +1,7 @@
 import secrets
 
 
+
 def mdc(a: int, b: int) -> int:
     '''Retorna o mdc entre a e b.'''
 
@@ -68,7 +69,7 @@ def crt(residuos: list[int], modulos: list[int]) -> int:  # Teorema Chinês dos 
 
 
 # Não conhecia tive que pesquisar e precisei de ajuda para implementar
-def miller_rabin(n: int, k: int = 40) -> bool:
+def miller_rabin(n: int, k: int = 91) -> bool: # k padrão igual a 91 porque é nosso "primo" preferido kkkkk...
     '''
     Teste de primalidade de Miller-Rabin. Retorna False se n é composto
     (com certeza) e True se n é provavelmente primo (erro < 4⁻ᵏ).

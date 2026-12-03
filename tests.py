@@ -33,7 +33,7 @@ def teste_euclides_inverso():
 
 
 def teste_crt():
-    # x ≡ 2 (mod 5), x ≡ 3 (mod 7)  =>  x = 17 (mod 35)
+    # x = 2 (mod 5), x = 3 (mod 7)  =>  x = 17 (mod 35)
     assert nt.crt([2, 3], [5, 7]) == 17
 
     # Sistema com três módulos.
@@ -125,7 +125,7 @@ def teste_rsa_textbook_multiplicativo():
 
 
 def teste_rsa_numerico():
-    # Exemplo clássico: p=61, q=53, n=3233, φ=3120, e=17, d=2753.
+    # Exemplo clássico: p=61, q=53, n=3233, phi=3120, e=17, d=2753.
     p, q, e, d = 61, 53, 17, 2753
     n, phi = p * q, (p - 1) * (q - 1)
 
